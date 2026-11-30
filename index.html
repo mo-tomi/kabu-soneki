@@ -112,11 +112,17 @@
   .memo h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; }
   .memo ul { list-style: none; margin: 0; padding: 0; }
   .memo li { padding: 10px 0; border-top: 1px solid var(--line); }
-  .memo li:first-child { border-top: 0; padding-top: 0; }
+  .memo li:first-child, .memo li.firstvis { border-top: 0; padding-top: 0; }
+  .memo li:first-child:not(.firstvis) { border-top: 1px solid var(--line); padding-top: 10px; }
   .memo li:last-child { padding-bottom: 0; }
   .memo .md { font-size: 11px; color: var(--sub); }
   .memo .mx { font-size: 15px; font-weight: 600; }
   .memo .mn { font-size: 12px; color: var(--sub); margin-top: 2px; }
+  .memo #memoList:not(.show-moved) li.moved { display: none; }
+  .memo #memoList.show-moved li.moved > div { opacity: .5; }
+  .memo-moved { margin-top: 10px; font: inherit; font-size: 12px; color: var(--sub); background: transparent; border: 0; padding: 4px 0; text-decoration: underline; cursor: pointer; }
+  .memo-moved[hidden], .memo-none[hidden] { display: none; }
+  .memo-none { font-size: 12px; color: var(--sub); margin: 4px 0 0; }
   .memo li.has-btn { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; }
   .memo li.has-btn > div { grid-column: 1; }
   .memo .to-todo { grid-column: 2; grid-row: 1 / span 3; align-self: start; font: inherit; font-size: 12px; white-space: nowrap; color: var(--series, #2a78d6); background: transparent; border: 1px solid var(--series, #2a78d6); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
@@ -500,6 +506,8 @@
     </div>
     <h2 id="memoTitle">メモ</h2>
     <ul id="memoList"></ul>
+    <p id="memoNone" class="memo-none" hidden>メモはすべて「やること」に移しました。</p>
+    <button type="button" id="memoMoved" class="memo-moved" hidden></button>
   </section>
 
   <section id="nextCard" class="card next calx" hidden>
@@ -765,6 +773,7 @@ function renderTodos() {
   if ($("segTodoN")) $("segTodoN").textContent = open.length;
   if ($("tabTodo")) $("tabTodo").textContent = open.length ? "やること（" + open.length + "）" : "やること";
   // メモ側のボタン
+  movedN = 0;
   var keys = {};
   todos.forEach(function (t) { if (t.from) keys[t.from] = 1; });
   var lis = document.querySelectorAll("#memoList li[data-mi]");
@@ -780,12 +789,28 @@ function renderTodos() {
     var added = !!keys[memoKey(mm)];
     btn.disabled = added;
     btn.textContent = added ? "追加済み ✓" : (TODO_STYLE === "tab" ? "＋やることへ" : "やることへ →");
+    // やることに移したメモは、メモの一覧から隠す（下のボタンでまた見られる）
+    lis[i].classList.toggle("moved", added);
+    if (added) movedN++;
   }
+  var seenFirst = false;
+  for (var j = 0; j < lis.length; j++) {
+    var vis = showMoved || !lis[j].classList.contains("moved");
+    lis[j].classList.toggle("firstvis", vis && !seenFirst);
+    if (vis) seenFirst = true;
+  }
+  var mv = $("memoMoved");
+  mv.hidden = movedN === 0;
+  mv.textContent = showMoved ? "やることに移したメモを隠す" : "やることに移したメモを見る（" + movedN + "件）";
+  $("memoList").classList.toggle("show-moved", showMoved);
+  $("memoNone").hidden = !(movedN === lis.length && lis.length > 0 && !showMoved);
 }
+var showMoved = false, movedN = 0;
 function setupTodos() {
   $("todoForm").addEventListener("submit", function (e) {
     e.preventDefault(); addTodo($("todoInput").value, "", ""); $("todoInput").value = "";
   });
+  $("memoMoved").addEventListener("click", function () { showMoved = !showMoved; renderTodos(); });
   var card = $("todoCard");
   if (TODO_STYLE === "inmemo") {
     // メモの枠の中で「やること／メモ」を切り替える
