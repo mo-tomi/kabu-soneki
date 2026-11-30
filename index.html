@@ -236,6 +236,14 @@
   .calx .items { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .calx .co { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 5px; }
   .calx .co.big { border-left: 4px solid var(--series); }
+  .calx .co.isfav { background: color-mix(in srgb, #f2b01e 9%, var(--card)); border-color: #e0a526; }
+  .calx .fav { font: inherit; cursor: pointer; }
+  .calx .fav-star { margin-left: auto; align-self: flex-start; width: 40px; height: 40px; margin-top: -6px; margin-right: -8px; margin-bottom: -6px; border: 0; background: transparent; font-size: 26px; line-height: 1; color: var(--sub); border-radius: 50%; }
+  .calx .fav-star.on { color: #e0a000; }
+  .calx .fav-wide { margin-top: 4px; width: 100%; padding: 9px; font-size: 13px; font-weight: 600; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 10px; }
+  .calx .fav-wide.on { background: #f2b01e; border-color: #f2b01e; color: #3a2a00; }
+  .calx .fav-pill { font-size: 11px; font-weight: 600; padding: 1px 10px; line-height: 1.6; border-radius: 999px; border: 1px dashed var(--sub); background: transparent; color: var(--ink); white-space: nowrap; }
+  .calx .fav-pill.on { border: 1px solid #f2b01e; background: #f2b01e; color: #3a2a00; }
   .calx .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
   .calx .name { font-size: 15px; font-weight: 600; line-height: 1.35; }
   .calx .code { font-size: 12px; color: var(--sub); }
@@ -531,6 +539,7 @@
       <button class="chip" id="calAll" type="button" aria-pressed="true">すべて</button>
       <button class="chip" id="calHalf" type="button" aria-pressed="false">中間決算だけ</button>
       <button class="chip" id="calBig" type="button" aria-pressed="false">時価総額1,000億円以上</button>
+      <button class="chip" id="calFav" type="button" aria-pressed="false">★ 興味あり</button>
     </div>
     <p class="count num" id="calCount" aria-live="polite"></p>
     <dl class="legend card">
@@ -581,6 +590,7 @@ var PER_DAY_STYLE = "inday";  // 1日あたりの損益の見せ方： "chip"＝
 var MARK_STYLE = "lines";
 var TODO_STYLE = "tab";
 var SOLD_STYLE = "cards";  // 換金済タブの見せ方： "cards"＝合計＋1件ずつのカード / "table"＝合計＋表 / "month"＝月ごとにまとめる  // やることリストの置き場所： "card"＝メモの上に別の枠 / "inmemo"＝メモの枠の中で切り替え / "tab"＝上のタブに「やること」
+var FAV_STYLE = "star";   // 決算カレンダーの「興味あり」ボタン： "star"＝社名の右に☆ / "wide"＝カードの下に横長ボタン / "pill"＝タグの並びに小さいボタン
 var SORT_STYLE = "seg";   // 並び替えの見せ方： "seg"＝保有株の上にボタン4つ / "select"＝見出し＋選ぶ欄 / "head"＝項目名の見出しを押して並べる  // 最高・最低の見せ方： "label"＝点と金額 / "lines"＝点線 / "tiles"＝グラフの下に数字
 
 (function () {
@@ -2033,7 +2043,28 @@ $("reload").addEventListener("click", refresh);
     return { m: +q[1], d: +q[2], w: WD[new Date(t).getUTCDay()], t: t };
   }
   function isBig(c) { return c.big === true || (c.cap !== null && c.cap >= 1000); }
+  // 興味ありの印（このブラウザに保存）
+  var FAV_KEY = "kabuFav.v1", favs = {};
+  try { favs = JSON.parse(localStorage.getItem(FAV_KEY) || "{}") || {}; } catch (e) { favs = {}; }
+  function isFav(c) { return !!favs[c.code]; }
+  function favCount() { var n = 0; DAYS.forEach(function (d) { d.items.forEach(function (c) { if (isFav(c)) n++; }); }); return n; }
+  function toggleFav(c) {
+    if (favs[c.code]) delete favs[c.code]; else favs[c.code] = Date.now();
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(favs)); } catch (e) {}
+    renderCal();
+    if (!byId("nextCard").hidden) renderNext();
+  }
+  function favBtn(c) {
+    var on = isFav(c), b = mk("button", "fav fav-" + FAV_STYLE + (on ? " on" : ""));
+    b.type = "button"; b.setAttribute("aria-pressed", on ? "true" : "false");
+    if (FAV_STYLE === "star") { b.textContent = on ? "★" : "☆"; b.setAttribute("aria-label", c.name + "を興味ありにする"); }
+    else if (FAV_STYLE === "wide") b.textContent = on ? "★ 興味あり（押すと外す）" : "☆ 興味ありにする";
+    else b.textContent = on ? "★ 興味あり" : "＋ 興味あり";
+    b.addEventListener("click", function () { toggleFav(c); });
+    return b;
+  }
   function show(c) {
+    if (mode === "fav") return isFav(c);
     if (mode === "half") return c.kind === "q2";
     if (mode === "big") return isBig(c);
     return true;
@@ -2045,10 +2076,11 @@ $("reload").addEventListener("click", refresh);
     return e;
   }
   function coCard(c) {
-    var card = mk("article", "co" + (isBig(c) ? " big" : ""));
+    var card = mk("article", "co" + (isBig(c) ? " big" : "") + (isFav(c) ? " isfav" : ""));
     var top = mk("div", "top");
     top.appendChild(mk("span", "name", c.name));
     top.appendChild(mk("span", "code num", c.code));
+    if (FAV_STYLE === "star") top.appendChild(favBtn(c));
     card.appendChild(top);
     if (PRICE[c.code]) {
       var pr = mk("p", "price num");
@@ -2062,6 +2094,7 @@ $("reload").addEventListener("click", refresh);
     tags.appendChild(mk("span", "tag " + k.cls, k.label));
     if (c.chip) tags.appendChild(mk("span", "tag chipnote", c.chip));
     if (c.time) tags.appendChild(mk("span", "tag", c.time + " 発表"));
+    if (FAV_STYLE === "pill") tags.appendChild(favBtn(c));
     card.appendChild(tags);
     card.appendChild(mk("p", "what", c.what));
     var g = mk("p", "goods");
@@ -2070,6 +2103,7 @@ $("reload").addEventListener("click", refresh);
     card.appendChild(g);
     var cap = c.cap === null ? "" : "時価総額 約" + c.cap.toLocaleString("ja-JP") + "億円";
     if (cap || c.note) card.appendChild(mk("p", "cnote num", [cap, c.note].filter(Boolean).join("　")));
+    if (FAV_STYLE === "wide") card.appendChild(favBtn(c));
     return card;
   }
   function dayRow(day, items, today) {
@@ -2101,8 +2135,10 @@ $("reload").addEventListener("click", refresh);
       total += items.length;
       list.appendChild(dayRow(day, items, today));
     });
-    if (!total) list.appendChild(mk("p", "empty", "当てはまる会社はありません。"));
-    byId("calCount").textContent = total + "社を表示中";
+    if (!total) list.appendChild(mk("p", "empty", mode === "fav" ? "まだ「興味あり」にした会社はありません。気になる会社のボタンを押すと、ここに集まります。" : "当てはまる会社はありません。"));
+    var fc = favCount();
+    byId("calCount").textContent = total + "社を表示中" + (fc ? "・興味あり " + fc + "社" : "");
+    byId("calFav").textContent = "★ 興味あり" + (fc ? "（" + fc + "）" : "");
   }
   // 損益の画面に出す、これから来る直近2日ぶん
   function renderNext() {
@@ -2117,7 +2153,7 @@ $("reload").addEventListener("click", refresh);
   }
   function setMode(m) {
     mode = m;
-    [["all", "calAll"], ["half", "calHalf"], ["big", "calBig"]].forEach(function (a) {
+    [["all", "calAll"], ["half", "calHalf"], ["big", "calBig"], ["fav", "calFav"]].forEach(function (a) {
       byId(a[1]).setAttribute("aria-pressed", a[0] === m ? "true" : "false");
     });
     renderCal();
@@ -2125,6 +2161,7 @@ $("reload").addEventListener("click", refresh);
   byId("calAll").addEventListener("click", function () { setMode("all"); });
   byId("calHalf").addEventListener("click", function () { setMode("half"); });
   byId("calBig").addEventListener("click", function () { setMode("big"); });
+  byId("calFav").addEventListener("click", function () { setMode("fav"); });
   renderCal();
 
   // 並べ方
