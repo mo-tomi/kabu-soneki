@@ -257,6 +257,7 @@
   .calx .tag.half { background: var(--series); border-color: var(--series); color: #fff; }
   .calx .tag.full { background: var(--ink); border-color: var(--ink); color: var(--card); }
   .calx .tag.chipnote { border-color: var(--series); color: var(--ink); }
+  .calx .tag.food { background: var(--warn-bg); border-color: var(--warn-ink); color: var(--warn-ink); }
   .calx .what { margin: 0; font-size: 14px; }
   .calx .goods { margin: 0; font-size: 12.5px; color: var(--sub); }
   .calx .goods b { color: var(--ink); font-weight: 600; }
@@ -1916,7 +1917,7 @@ $("reload").addEventListener("click", refresh);
         goods: "一般向けの商品はありません。ドラッグストアに並ぶ日用品の、裏側の受発注を支えています。" }
     ]},
     { date: "2026-11-26", items: [
-      { name: "ダイドーグループHD", code: "2590", kind: "q3", cap: 1009,
+      { name: "ダイドーグループHD", code: "2590", kind: "q3", cap: 1009, food: "食品・飲料",
         what: "自動販売機を主な売り場にしている飲料メーカー。国内の飲料は売上の約9割が自販機です。",
         goods: "缶コーヒー「ダイドーブレンド」、フルーツゼリー「たらみ」" },
       { name: "タカショー", code: "7590", kind: "q3", cap: 68,
@@ -1930,7 +1931,7 @@ $("reload").addEventListener("click", refresh);
       { name: "ラクーンHD", code: "3031", kind: "q2", cap: 134,
         what: "お店がメーカーから商品を仕入れるための、ネットの卸売サイトを運営する会社。",
         goods: "仕入れサイト「スーパーデリバリー」、企業向けの後払い決済「Paid」" },
-      { name: "東和フードサービス", code: "3329", kind: "q2", cap: 171,
+      { name: "東和フードサービス", code: "3329", kind: "q2", cap: 171, food: "外食",
         what: "首都圏を中心に、喫茶店やレストランを運営する会社。",
         goods: "喫茶店「椿屋珈琲」、パスタとケーキの「ダッキーダック」" },
       { name: "ピープル", code: "7865", kind: "q3", cap: 13,
@@ -1938,7 +1939,7 @@ $("reload").addEventListener("click", refresh);
         goods: "磁石でくっつくブロック「ピタゴラス」、いたずらおもちゃ「やりたい放題」" }
     ]},
     { date: "2026-12-01", items: [
-      { name: "伊藤園", code: "2593", kind: "q2", cap: 2896,
+      { name: "伊藤園", code: "2593", kind: "q2", cap: 2896, food: "食品・飲料",
         what: "お茶の飲料で国内最大手のメーカー。",
         goods: "「お〜いお茶」「健康ミネラルむぎ茶」、カフェの「タリーズコーヒー」" }
     ]},
@@ -1951,7 +1952,7 @@ $("reload").addEventListener("click", refresh);
       { name: "カナモト", code: "9678", kind: "fy", cap: 2047, time: "15:30",
         what: "工事現場で使う建設機械を貸し出す、レンタルの大手。",
         goods: "一般向けの商品はありません。ショベルカーや発電機を建設会社に貸しています。" },
-      { name: "ロック・フィールド", code: "2910", kind: "q2", cap: 370,
+      { name: "ロック・フィールド", code: "2910", kind: "q2", cap: 370, food: "食品・飲料",
         what: "デパ地下や駅ビルで、サラダや惣菜の店を運営する会社。",
         goods: "サラダの「RF1」、「神戸コロッケ」" }
     ]},
@@ -1967,7 +1968,7 @@ $("reload").addEventListener("click", refresh);
       { name: "アインHD", code: "9627", kind: "q2", cap: 1998,
         what: "処方せんの薬を出す調剤薬局の最大手。コスメ中心のドラッグストアも運営。",
         goods: "「アイン薬局」、コスメとドラッグの店「アインズ&トルペ」" },
-      { name: "くら寿司", code: "2695", kind: "fy", cap: 1438,
+      { name: "くら寿司", code: "2695", kind: "fy", cap: 1438, food: "外食",
         what: "回転寿司チェーン。",
         goods: "「くら寿司」。皿を入れるとガチャが回る「ビッくらポン！」" },
       { name: "三井ハイテック", code: "6966", kind: "q3", cap: 1460, chip: "半導体関連",
@@ -1975,12 +1976,12 @@ $("reload").addEventListener("click", refresh);
         goods: "一般向けの商品はありません。電気自動車やハイブリッド車のモーターに使われます。" }
     ]},
     { date: "2026-12-11", items: [
-      { name: "丸千代山岡家", code: "3399", kind: "q3", cap: 1118,
+      { name: "丸千代山岡家", code: "3399", kind: "q3", cap: 1118, food: "外食",
         what: "国道沿いに多い、24時間営業中心のラーメンチェーン。",
         goods: "「ラーメン山岡家」" }
     ]},
     { date: "2026-12-14", items: [
-      { name: "神戸物産", code: "3038", kind: "fy", cap: 8676,
+      { name: "神戸物産", code: "3038", kind: "fy", cap: 8676, food: "食品・飲料",
         what: "「業務スーパー」の本部。自社工場で作った食品や輸入食品を、加盟店に卸しています。",
         goods: "「業務スーパー」の大容量の冷凍食品やオリジナル商品" },
       { name: "GENDA", code: "9166", kind: "q3", cap: 1301, time: "15:30",
@@ -1994,12 +1995,12 @@ $("reload").addEventListener("click", refresh);
       { name: "ビジョナル", code: "4194", kind: "q1", cap: 4030, time: "15:30",
         what: "転職サイトを運営する会社。",
         goods: "転職サイト「ビズリーチ」" },
-      { name: "ギフトHD", code: "9279", kind: "fy", cap: 1024,
+      { name: "ギフトHD", code: "9279", kind: "fy", cap: 1024, food: "外食",
         what: "家系ラーメンのチェーンを運営する会社。",
         goods: "「町田商店」" }
     ]},
     { date: "2026-12-25", items: [
-      { name: "壱番屋", code: "7630", kind: "q3", cap: 1938,
+      { name: "壱番屋", code: "7630", kind: "q3", cap: 1938, food: "外食",
         what: "カレー専門店のチェーン。",
         goods: "「カレーハウスCoCo壱番屋」" }
     ]},
@@ -2093,6 +2094,7 @@ $("reload").addEventListener("click", refresh);
     var tags = mk("div", "tags"), k = KIND[c.kind];
     tags.appendChild(mk("span", "tag " + k.cls, k.label));
     if (c.chip) tags.appendChild(mk("span", "tag chipnote", c.chip));
+    if (c.food) tags.appendChild(mk("span", "tag food", "飲食（" + c.food + "）"));
     if (c.time) tags.appendChild(mk("span", "tag", c.time + " 発表"));
     if (FAV_STYLE === "pill") tags.appendChild(favBtn(c));
     card.appendChild(tags);
