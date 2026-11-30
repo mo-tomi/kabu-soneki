@@ -1,0 +1,2212 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>保有株の損益と決算カレンダー</title>
+<style>
+  :root {
+    --bg: #f5f4ef; --card: #ffffff; --ink: #1c1b19; --sub: #6d6a61; --line: #e3e0d6;
+    --up: #c5352d; --down: #17805a; --flat: #6d6a61; --warn-bg: #fff4d6; --warn-ink: #6b4e00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #131312; --card: #1d1c1a; --ink: #f2f0e9; --sub: #a29e93; --line: #34322d;
+      --up: #ff6f64; --down: #45d39b; --flat: #a29e93; --warn-bg: #3a2f10; --warn-ink: #ffd978;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+    line-height: 1.5; padding: 20px 16px 40px;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0 0 12px; color: var(--sub); letter-spacing: .04em; }
+  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+
+  .total { padding: 22px 20px 18px; text-align: center; }
+  .total .label { font-size: 13px; color: var(--sub); }
+  .total .big { font-size: clamp(44px, 13vw, 72px); font-weight: 700; line-height: 1.1; margin: 4px 0 2px; letter-spacing: -.01em; }
+  .total .pct { font-size: 20px; font-weight: 600; }
+  .total .sub { margin-top: 12px; font-size: 13px; color: var(--sub); display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
+  .total .sub b { color: var(--ink); font-weight: 600; }
+
+  .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--flat); }
+
+  .rows { margin-top: 12px; overflow: hidden; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 14px 18px; border-top: 1px solid var(--line); }
+  .row:first-child, .row.firstvis { border-top: 0; }
+  .row .name { font-weight: 600; font-size: 15px; }
+  .row .meta { font-size: 12px; color: var(--sub); }
+  .row .pl { text-align: right; font-weight: 700; font-size: 20px; }
+  .row .plpct { text-align: right; font-size: 12px; }
+  .row .price { font-size: 12px; color: var(--sub); grid-column: 1 / -1; display: flex; gap: 14px; flex-wrap: wrap; }
+  .row .price b { color: var(--ink); font-weight: 600; }
+  .row .lines { font-size: 12px; color: var(--sub); grid-column: 1 / -1; display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; }
+  .row .lines b { color: var(--ink); font-weight: 600; }
+  .row .vols { font-size: 12px; color: var(--sub); grid-column: 1 / -1; display: flex; gap: 14px; flex-wrap: wrap; }
+  .row .vols b { color: var(--ink); font-weight: 600; }
+  .row .vols:empty { display: none; }
+  .row span.sorted { background: color-mix(in srgb, var(--series, #2a78d6) 14%, transparent); border-radius: 6px; padding: 0 6px; margin: 0 -6px; }
+  .row span.sorted b { color: var(--series, #2a78d6); }
+  .row .plsorted { background: color-mix(in srgb, var(--series, #2a78d6) 10%, transparent); border-radius: 8px; padding: 2px 6px; margin: -2px -6px; }
+  .sortbar .seg button { padding-left: 1px; padding-right: 1px; letter-spacing: -0.02em; }
+  .sortbar { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .sortbar:empty { display: none; }
+  .sortbar .sl { font-size: 12px; color: var(--sub); }
+  .sortbar .seg { display: flex; flex: 1; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; }
+  .sortbar .seg button { flex: 1; font: inherit; font-size: 13px; padding: 7px 2px; border: 0; border-radius: 8px; background: transparent; color: var(--sub); cursor: pointer; white-space: nowrap; }
+  .sortbar .seg button.on { background: var(--card); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .sort-select { justify-content: space-between; flex-wrap: nowrap; }
+  .sortbar .st { font-size: 14px; font-weight: 600; }
+  .sortbar .sel { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); margin-left: auto; }
+  .sortbar select { font: inherit; font-size: 13px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+  .sortbar .rev { font: inherit; font-size: 12px; color: var(--sub); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; cursor: pointer; }
+  .sort-head { gap: 6px; padding: 10px 14px; }
+  .sortbar .hd { font: inherit; font-size: 12px; color: var(--sub); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+  .sortbar .hd i { font-style: normal; margin-left: 4px; font-size: 10px; }
+  .sortbar .hd.on { color: var(--series, #2a78d6); border-color: var(--series, #2a78d6); font-weight: 700; }
+  .sortbar .hd.reset { margin-left: auto; border: 0; text-decoration: underline; }
+  .row.hit { background: var(--warn-bg); }
+  .badge { background: var(--warn-ink); color: var(--warn-bg); font-weight: 700; padding: 2px 10px; border-radius: 999px; }
+
+  :root { --series: #2a78d6; }
+  @media (prefers-color-scheme: dark) { :root { --series: #3987e5; } }
+  .chart { margin-top: 12px; padding: 16px 16px 10px; }
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .chart-head h2 { font-size: 13px; font-weight: 600; margin: 0; }
+  .chart-range { font-size: 11px; color: var(--sub); margin-bottom: 4px; min-height: 16px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+  .seg button { font: inherit; font-size: 12px; padding: 4px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--sub); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--card); font-weight: 600; }
+  .chart-wrap { position: relative; }
+  #chart { display: block; width: 100%; height: auto; outline: none; touch-action: pan-y; }
+  #chart:focus-visible { outline: 2px solid var(--series); outline-offset: 2px; border-radius: 6px; }
+  #chart .tick { font-size: 11px; fill: var(--sub); font-variant-numeric: tabular-nums; }
+  #chart .endlabel { font-size: 13px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; }
+  #chart .marklabel { font-size: 11px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; font-variant-numeric: tabular-nums; }
+  .marks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .marks[hidden] { display: none; }
+  .marks > div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .marks .mk { font-size: 11px; color: var(--sub); }
+  .marks .mv { font-size: 16px; font-weight: 700; }
+  .marks .mt { font-size: 11px; color: var(--sub); }
+  .tip { position: absolute; top: 0; left: 0; pointer-events: none; background: var(--ink); color: var(--card); border-radius: 8px; padding: 6px 10px; font-size: 12px; white-space: nowrap; transform: translateX(-50%); }
+  .tip[hidden] { display: none; }
+  .tip-value { font-weight: 700; font-size: 14px; }
+  .tip-time { opacity: .75; }
+  .chart-empty { font-size: 12px; color: var(--sub); margin: 8px 0; }
+  .table-view { margin-top: 6px; font-size: 12px; color: var(--sub); }
+  .table-view summary { cursor: pointer; padding: 6px 0; }
+  .table-scroll { max-height: 220px; overflow: auto; }
+  .table-view table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .table-view th, .table-view td { text-align: left; padding: 5px 4px; border-top: 1px solid var(--line); font-weight: 400; }
+  .table-view th:last-child, .table-view td:last-child { text-align: right; color: var(--ink); }
+
+  .memo { margin-top: 12px; padding: 16px; }
+  .memo[hidden] { display: none; }
+  .memo h2 { font-size: 13px; font-weight: 600; margin: 0 0 10px; }
+  .memo ul { list-style: none; margin: 0; padding: 0; }
+  .memo li { padding: 10px 0; border-top: 1px solid var(--line); }
+  .memo li:first-child { border-top: 0; padding-top: 0; }
+  .memo li:last-child { padding-bottom: 0; }
+  .memo .md { font-size: 11px; color: var(--sub); }
+  .memo .mx { font-size: 15px; font-weight: 600; }
+  .memo .mn { font-size: 12px; color: var(--sub); margin-top: 2px; }
+  .memo li.has-btn { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; }
+  .memo li.has-btn > div { grid-column: 1; }
+  .memo .to-todo { grid-column: 2; grid-row: 1 / span 3; align-self: start; font: inherit; font-size: 12px; white-space: nowrap; color: var(--series, #2a78d6); background: transparent; border: 1px solid var(--series, #2a78d6); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+  .memo .to-todo:disabled { color: var(--sub); border-color: var(--line); cursor: default; }
+  .memo-seg { display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; margin-bottom: 12px; }
+  .memo-seg[hidden] { display: none; }
+  .memo-seg button { flex: 1; font: inherit; font-size: 13px; padding: 7px 4px; border: 0; border-radius: 8px; background: transparent; color: var(--sub); cursor: pointer; }
+  .memo-seg button.on { background: var(--card); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .memo-seg b { font-weight: 600; margin-left: 2px; }
+  .todo { margin-top: 12px; padding: 16px; }
+  .todo[hidden] { display: none; }
+  .todo.inmemo { margin: 0; padding: 0; border: 0; background: transparent; }
+  .todo.inmemo .todo-head { display: none; }
+  .todo-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+  .todo-head h2 { font-size: 13px; font-weight: 600; margin: 0; }
+  .todo-count { font-size: 12px; color: var(--sub); }
+  .todo-form { display: flex; gap: 8px; margin-bottom: 6px; }
+  .todo-form input { flex: 1; min-width: 0; font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
+  .todo-form button { font: inherit; font-size: 14px; font-weight: 600; color: #fff; background: var(--series, #2a78d6); border: 0; border-radius: 10px; padding: 0 16px; cursor: pointer; }
+  .todo-list { list-style: none; margin: 0; padding: 0; }
+  .todo-list li { display: flex; gap: 10px; align-items: flex-start; padding: 11px 0; border-top: 1px solid var(--line); }
+  .todo-list li:first-child { border-top: 0; }
+  .todo-list input[type=checkbox] { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--series, #2a78d6); cursor: pointer; }
+  .todo-list .tt { font-size: 15px; font-weight: 600; }
+  .todo-list .tm { font-size: 11px; color: var(--sub); margin-top: 1px; }
+  .todo-list li.done .tt, .todo-list li.done .tn { opacity: .42; }
+  .todo-list li.done .tt { text-decoration: line-through; text-decoration-thickness: 1px; }
+  .todo-list .tn { font-size: 12px; color: var(--sub); margin-top: 2px; }
+  .todo-list .divider { display: block; font-size: 11px; color: var(--sub); padding: 14px 0 4px; border-top: 1px solid var(--line); }
+  .todo-empty { font-size: 12px; color: var(--sub); margin: 8px 0 0; }
+  .todo-empty[hidden] { display: none; }
+  #pageTodo h1 { margin-top: 4px; }
+  #pageTodo .todo { margin-top: 0; }
+
+
+  /* ===== 画面の切り替え（損益／決算カレンダー） ===== */
+  .tabs { display: flex; gap: 4px; padding: 4px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
+  .tabs[hidden] { display: none; }
+  .tabs button { flex: 1; font: inherit; font-size: 14px; padding: 9px 8px; white-space: nowrap; border: 0; border-radius: 999px; background: transparent; color: var(--sub); cursor: pointer; }
+  .tabs.three button { font-size: 13px; padding: 9px 4px; }
+  .tabs.four button { font-size: 12.5px; padding: 9px 2px; letter-spacing: -0.02em; }
+  #pageSold h1 { margin-top: 4px; }
+  .sold-sum { padding: 18px 16px; text-align: center; }
+  .sold-sum .sl { font-size: 13px; color: var(--sub); }
+  .sold-sum .sv { font-size: 40px; font-weight: 700; line-height: 1.15; margin: 4px 0; }
+  .sold-sum .ss { font-size: 12px; color: var(--sub); display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+  .sold-sum .ss b { color: var(--ink); font-weight: 600; }
+  .sold-list { margin-top: 12px; padding: 0; overflow: hidden; }
+  .sold-item { padding: 14px 16px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
+  .sold-item:first-child { border-top: 0; }
+  .sold-item .nm { font-size: 17px; font-weight: 700; }
+  .sold-item .mt { font-size: 12px; color: var(--sub); }
+  .sold-item .pv { grid-column: 2; grid-row: 1 / span 2; text-align: right; font-size: 20px; font-weight: 700; }
+  .sold-item .pv small { display: block; font-size: 12px; font-weight: 500; }
+  .sold-item .dt { grid-column: 1 / -1; font-size: 12px; color: var(--sub); margin-top: 4px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .sold-item .dt b { color: var(--ink); font-weight: 600; }
+  .sold-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .sold-tbl th { font-size: 11px; font-weight: 500; color: var(--sub); text-align: right; padding: 10px 6px 6px; border-bottom: 1px solid var(--line); }
+  .sold-tbl th:first-child, .sold-tbl td:first-child { text-align: left; padding-left: 14px; }
+  .sold-tbl th:last-child, .sold-tbl td:last-child { padding-right: 14px; }
+  .sold-tbl td { text-align: right; padding: 10px 6px; border-top: 1px solid var(--line); white-space: nowrap; }
+  .sold-tbl td .n { font-weight: 700; font-size: 14px; white-space: normal; }
+  .sold-tbl td .m { font-size: 11px; color: var(--sub); }
+  .sold-tbl tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
+  .sold-month { margin-top: 12px; padding: 0; overflow: hidden; }
+  .sold-month .mh { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .sold-month .mh b { font-size: 15px; }
+  .sold-month .mh span { font-size: 13px; font-weight: 700; }
+  .sold-month .mh em { font-style: normal; font-size: 11px; color: var(--sub); margin-left: 8px; font-weight: 500; }
+  .sold-empty { padding: 20px 16px; font-size: 13px; color: var(--sub); line-height: 1.7; }
+  .sold-info { margin: 12px 0 0; }
+  .sold-info .up { color: var(--up); } .sold-info .down { color: var(--down); }
+  .sold-chart { margin-top: 12px; padding: 14px 12px 8px; }
+  .sold-chart .sc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 0 4px 6px; }
+  .sold-chart h2 { font-size: 13px; font-weight: 600; margin: 0; }
+  .sold-chart .sc-key { display: flex; gap: 12px; font-size: 11px; color: var(--sub); }
+  .sold-chart .sc-key i { display: inline-block; vertical-align: -1px; margin-right: 4px; }
+  .sold-chart .kb { width: 9px; height: 10px; border-radius: 2px; background: var(--up); }
+  .sold-chart .kl { width: 14px; height: 2px; background: var(--ink); vertical-align: 3px !important; }
+  .sold-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .sold-chart .sg { stroke: var(--line); stroke-width: 1; }
+  .sold-chart .sg.z { stroke: var(--sub); stroke-opacity: .5; }
+  .sold-chart .sy { font-size: 10px; fill: var(--sub); text-anchor: end; font-variant-numeric: tabular-nums; }
+  .sold-chart .sx { font-size: 10.5px; fill: var(--ink); text-anchor: middle; }
+  .sold-chart .sx.m { fill: var(--sub); font-size: 10px; }
+  .sold-chart .bu { fill: var(--up); } .sold-chart .bd { fill: var(--down); }
+  .sold-chart .hit { fill: transparent; }
+  .sold-chart .sb:hover .hit { fill: color-mix(in srgb, var(--ink) 5%, transparent); }
+  .sold-chart .cl { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+  .sold-chart .cd { fill: var(--ink); stroke: var(--card); stroke-width: 2; }
+  .sold-chart .cv { font-size: 11px; font-weight: 700; fill: var(--ink); }
+  .sold-chart .cv.r { text-anchor: end; }
+  .tabs button[aria-pressed="true"] { background: var(--ink); color: var(--card); font-weight: 600; }
+  .tabs button:focus-visible, .calx .chip:focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+
+  /* ===== 決算カレンダー ===== */
+  #cal.below { margin-top: 28px; }
+  .calx h2 { font-size: 15px; font-weight: 600; margin: 0 0 4px; color: var(--sub); letter-spacing: .04em; }
+  .calx .lead { margin: 0 0 12px; color: var(--sub); font-size: 12px; }
+  .calx .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .calx .chip { font: inherit; font-size: 12px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  .calx .chip[aria-pressed="true"] { background: var(--ink); color: var(--card); border-color: var(--ink); font-weight: 600; }
+  .calx .count { margin: 10px 0; font-size: 12px; color: var(--sub); }
+  .calx .legend { margin: 0 0 16px; padding: 12px 14px; font-size: 12px; display: grid; gap: 4px; }
+  .calx .legend div { display: flex; gap: 8px; align-items: baseline; }
+  .calx .legend dd { margin: 0; color: var(--sub); }
+  .calx .list { display: flex; flex-direction: column; gap: 16px; }
+  .calx .day { display: grid; grid-template-columns: 56px 1fr; gap: 10px; align-items: start; }
+  .calx .day.past { opacity: .55; }
+  .calx .date { position: sticky; top: 8px; text-align: center; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--series); border-radius: 0 0 10px 10px; padding: 5px 2px 7px; }
+  .calx .date .m { font-size: 11px; color: var(--sub); line-height: 1.2; }
+  .calx .date .d { font-size: 26px; font-weight: 700; line-height: 1.1; }
+  .calx .date .w { font-size: 12px; font-weight: 600; line-height: 1.3; }
+  .calx .date .left { font-size: 11px; color: var(--series); font-weight: 700; line-height: 1.3; margin-top: 2px; }
+  .calx .date.undated { border-top-color: var(--sub); }
+  .calx .date.undated .d { font-size: 14px; line-height: 1.3; padding: 4px 0; }
+  .calx .items { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .calx .co { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 5px; }
+  .calx .co.big { border-left: 4px solid var(--series); }
+  .calx .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+  .calx .name { font-size: 15px; font-weight: 600; line-height: 1.35; }
+  .calx .code { font-size: 12px; color: var(--sub); }
+  .calx .price { margin: 0; display: flex; align-items: baseline; gap: 4px; line-height: 1.2; }
+  .calx .price .plabel { font-size: 12px; color: var(--sub); margin-right: 2px; }
+  .calx .price .pnum { font-size: 20px; font-weight: 700; }
+  .calx .price .pyen { font-size: 12px; font-weight: 600; }
+  .calx .price .pasof { font-size: 11px; color: var(--sub); margin-left: 6px; }
+  .calx .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .calx .tag { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 4px; border: 1px solid var(--line); color: var(--sub); line-height: 1.6; white-space: nowrap; }
+  .calx .tag.half { background: var(--series); border-color: var(--series); color: #fff; }
+  .calx .tag.full { background: var(--ink); border-color: var(--ink); color: var(--card); }
+  .calx .tag.chipnote { border-color: var(--series); color: var(--ink); }
+  .calx .what { margin: 0; font-size: 14px; }
+  .calx .goods { margin: 0; font-size: 12.5px; color: var(--sub); }
+  .calx .goods b { color: var(--ink); font-weight: 600; }
+  .calx .cnote { margin: 0; font-size: 11px; color: var(--sub); }
+  .calx .empty { margin: 0; padding: 16px; text-align: center; color: var(--sub); border: 1px dashed var(--line); border-radius: 12px; font-size: 13px; }
+  .calfoot { margin-top: 18px; font-size: 11px; color: var(--sub); }
+  .calfoot p { margin: 4px 0; }
+  .calfoot a { color: inherit; }
+
+  /* 損益の画面に出す「次の決算」 */
+  .next { margin-top: 12px; padding: 16px; }
+  .next[hidden] { display: none; }
+  .next-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .next-head h2 { font-size: 13px; font-weight: 600; margin: 0; color: var(--ink); letter-spacing: 0; }
+  .next .co { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0 0; background: transparent; }
+  .next .co.big { border-left: 0; }
+  .next .items .co:first-child { border-top: 0; padding-top: 0; }
+
+  /* ===== 記録 ===== */
+  .logcard { margin-top: 12px; padding: 16px; }
+  .logcard[hidden], .logline[hidden], #pageLog[hidden], #logBars[hidden] { display: none; }
+  .log-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .log-head h2 { font-size: 13px; font-weight: 600; margin: 0; }
+  .log-head span { font-size: 11px; color: var(--sub); }
+  .log-scroll { max-height: 340px; overflow-y: auto; }
+  .logtable { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .logtable th { font-size: 11px; color: var(--sub); font-weight: 500; text-align: right; padding: 4px 0 6px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); }
+  .logtable th:first-child, .logtable td:first-child { text-align: left; }
+  .logtable td { text-align: right; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .logtable tr:last-child td { border-bottom: 0; }
+  .logtable .dsub { font-size: 11px; color: var(--sub); margin-left: 4px; }
+  .logbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .logcard .logbtns { margin-top: 12px; }
+  .logbtn { font: inherit; font-size: 12px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  .logbtn:focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+  .lognote { margin: 8px 0 0; font-size: 11px; color: var(--sub); }
+  .logmsg { font-size: 11px; color: var(--ink); min-height: 1em; margin: 6px 0 0; }
+  .logempty { font-size: 12px; color: var(--sub); margin: 4px 0; }
+  .logline { margin-top: 8px; padding: 10px 16px; font-size: 12px; color: var(--sub); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  .logline b { color: var(--ink); font-weight: 600; }
+  #logBars { width: 100%; height: auto; display: block; margin: 2px 0 14px; }
+  #logBars text { font-size: 10px; fill: var(--sub); }
+
+  /* ===== 投資額と何日目 ===== */
+  .infobar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .infobar[hidden], .tiles[hidden], .total .sub[hidden], .total .sub span[hidden] { display: none; }
+  .infobar .ichip { font-size: 12px; color: var(--sub); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+  .infobar .ichip b { color: var(--ink); font-weight: 600; margin-left: 4px; }
+  .infobar .ichip[hidden], .perday[hidden] { display: none; }
+  .infobar .ichip b.up { color: var(--up); } .infobar .ichip b.down { color: var(--down); }
+  .perday { margin-top: 8px; font-size: 13px; color: var(--sub); }
+  .perday b { font-weight: 700; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; text-align: left; }
+  .tiles > div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+  .tiles .tk { font-size: 11px; color: var(--sub); }
+  .tiles .tv { font-size: 16px; font-weight: 700; line-height: 1.3; }
+  .tiles .ts { font-size: 11px; color: var(--sub); }
+
+  /* ===== すべて／日本株／外国株 ===== */
+  .row[hidden] { display: none; }
+  .mkt { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); margin-bottom: 10px; }
+  .mkt button { flex: 1; font: inherit; font-size: 13px; padding: 7px 8px; border: 0; border-radius: 999px; background: transparent; color: var(--sub); cursor: pointer; }
+  .mkt button[aria-pressed="true"] { background: var(--series); color: #fff; font-weight: 600; }
+  .mkt button:focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+  .mkt.mkt-card { margin: 0 auto 12px; max-width: 260px; }
+  .mkt.mkt-card button { font-size: 12px; padding: 5px 6px; }
+  .titlerow { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .titlerow h1 { margin-bottom: 10px; }
+  .mkt.mkt-title { flex: 0 0 auto; margin-bottom: 10px; }
+  .mkt.mkt-title button { font-size: 11px; padding: 4px 9px; flex: 0 0 auto; }
+
+  /* ===== 取引時間のタイムリミット ===== */
+  .session { padding: 12px 16px; margin-bottom: 10px; }
+  .session[hidden], .sess-mini[hidden], #chipSession[hidden] { display: none; }
+  .session .s-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .session .s-label { font-size: 12px; color: var(--sub); }
+  .session .s-time { font-size: 20px; font-weight: 700; white-space: nowrap; }
+  .session .s-top { flex-wrap: wrap; }
+  .session .s-bar { height: 6px; border-radius: 999px; background: var(--line); margin-top: 8px; overflow: hidden; }
+  .session .s-bar i { display: block; height: 100%; background: var(--series); border-radius: 999px; }
+  .session .s-sub { font-size: 11px; color: var(--sub); margin-top: 6px; }
+  .s-mini { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--sub); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .s-mini[hidden], .us-line[hidden] { display: none; }
+  .s-mini b { color: var(--ink); font-weight: 600; white-space: nowrap; }
+  .us-line { margin-top: 10px; }
+  .us-line .ul-bar { position: relative; display: flex; height: 10px; border-radius: 999px; overflow: visible; }
+  .us-line .ul-bar > i:first-child { border-radius: 999px 0 0 999px; }
+  .us-line .ul-bar > i:nth-child(3) { border-radius: 0 999px 999px 0; }
+  .us-line i.ul-pre { flex: 5.5; background: color-mix(in srgb, var(--series) 30%, var(--card)); }
+  .us-line i.ul-reg { flex: 6.5; background: var(--series); margin: 0 2px; }
+  .us-line i.ul-aft { flex: 4; background: color-mix(in srgb, var(--series) 30%, var(--card)); }
+  .us-line .ul-now { position: absolute; top: -4px; width: 3px; height: 18px; margin-left: -1.5px; background: var(--ink); border-radius: 2px; box-shadow: 0 0 0 2px var(--card); }
+  .us-line .ul-lab { position: relative; height: 16px; font-size: 11px; color: var(--sub); margin-top: 4px; }
+  .us-line .ul-lab span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .us-line .ul-lab span:first-child { transform: none; }
+  .us-line .ul-lab span:last-child { transform: translateX(-100%); }
+  .us-line .ul-key { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--sub); margin-top: 4px; }
+  .us-line .ul-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+  .s-warn { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--warn-bg); font-size: 12px; color: var(--ink); }
+  .s-warn[hidden], .hbanner[hidden], .s-badge[hidden] { display: none; }
+  .s-warn b, .hbanner b { font-weight: 700; }
+  .hbanner { padding: 10px 14px; margin-bottom: 10px; background: var(--warn-bg); font-size: 13px; }
+  .hbanner .hb-sub { font-size: 11px; color: var(--sub); margin-top: 2px; }
+  .s-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--warn-bg); color: var(--ink); white-space: nowrap; }
+  .sess-mini { font-size: 12px; color: var(--sub); margin-bottom: 10px; }
+  .sess-mini b { color: var(--ink); }
+
+  .status { margin-top: 12px; padding: 12px 16px; font-size: 12px; color: var(--sub); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .status button {
+    font: inherit; font-size: 13px; padding: 7px 14px; border-radius: 999px; cursor: pointer;
+    background: transparent; color: var(--ink); border: 1px solid var(--line);
+  }
+  .status button:disabled { opacity: .5; cursor: default; }
+  .notice { margin-top: 12px; padding: 10px 14px; border-radius: 10px; font-size: 12px; background: var(--warn-bg); color: var(--warn-ink); display: none; }
+  .notice.show { display: block; }
+  footer { margin-top: 18px; font-size: 11px; color: var(--sub); }
+  footer p { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+  <div id="tabs" class="tabs" role="group" aria-label="画面の切り替え" hidden>
+    <button type="button" id="tabPl" aria-pressed="true">損益</button>
+    <button type="button" id="tabCal" aria-pressed="false">決算カレンダー</button>
+    <button type="button" id="tabLog" aria-pressed="false" hidden>記録</button>
+    <button type="button" id="tabTodo" aria-pressed="false" hidden>やること</button>
+    <button type="button" id="tabSold" aria-pressed="false" hidden>換金済</button>
+  </div>
+
+  <div id="pagePl">
+  <div class="titlerow"><h1>保有株の損益（約15〜20分遅れ）</h1><span id="mktSlotTitle"></span><span id="sessTitle" class="sess-mini num" hidden></span></div>
+  <div id="mkt" class="mkt num" role="group" aria-label="表示する株の切り替え">
+    <button type="button" data-m="all" aria-pressed="true">すべて</button>
+    <button type="button" data-m="jp" aria-pressed="false">日本株</button>
+    <button type="button" data-m="us" aria-pressed="false">外国株</button>
+  </div>
+
+  <section id="hNoticeBanner" class="card hbanner num" hidden>
+    <div id="hbMain">—</div>
+    <div id="hbSub" class="hb-sub">&nbsp;</div>
+  </section>
+  <section id="sessionCard" class="card session num" hidden aria-live="off">
+    <div class="s-top"><span id="sLabel" class="s-label">—</span><span id="hBadge" class="s-badge" hidden>—</span><span id="sTime" class="s-time">—</span></div>
+    <div class="s-bar"><i id="sBar" style="width:0%"></i></div>
+    <div id="sSub" class="s-sub">&nbsp;</div>
+    <div id="usLine" class="us-line" hidden>
+      <div class="ul-bar"><i class="ul-pre"></i><i class="ul-reg"></i><i class="ul-aft"></i><b id="ulNow" class="ul-now"></b></div>
+      <div class="ul-lab"><span id="ulL0">18:00</span><span id="ulL1">23:30</span><span id="ulL2">6:00</span><span id="ulL3">10:00</span></div>
+      <div class="ul-key"><span><i class="ul-pre"></i>プレマーケット</span><span><i class="ul-reg"></i>通常取引（楽天で約定）</span><span><i class="ul-aft"></i>アフター</span></div>
+    </div>
+    <div id="sMini" class="s-mini" hidden></div>
+    <div id="hNoticeLine" class="s-warn" hidden>—</div>
+  </section>
+  <div id="infoBar" class="infobar num" hidden>
+    <span class="ichip">投資額<b id="chipCost">—</b></span>
+    <span class="ichip">株を始めて<b id="chipDay">—</b></span>
+    <span class="ichip" id="chipSession" hidden><span id="chipSessionLabel">—</span><b id="chipSessionTime">—</b></span>
+    <span class="ichip" id="chipPerDay" hidden>1日あたり<b id="perDayChip" class="flat">—</b></span>
+  </div>
+  <section class="card total" aria-live="polite">
+    <div class="label">合計の評価損益</div>
+    <div id="totalPl" class="big num flat">—</div>
+    <div id="totalPct" class="pct num flat">&nbsp;</div>
+    <div id="perDayUnder" class="perday num" hidden>1日あたり <b id="perDayUnderVal" class="flat">—</b></div>
+    <div id="totalSub" class="sub num">
+      <span>いまの評価額 <b id="totalValue">—</b></span>
+      <span><span id="costLabel">買った金額</span> <b id="totalCost">—</b></span>
+      <span id="daySpan" hidden>株を始めて <b id="dayText">—</b></span>
+    </div>
+    <div id="tiles" class="tiles num" hidden>
+      <div><div class="tk">投資額</div><div id="tileCost" class="tv">—</div><div class="ts">買値の合計</div></div>
+      <div><div class="tk">いまの評価額</div><div id="tileValue" class="tv">—</div><div id="tileValueSub" class="ts">&nbsp;</div></div>
+      <div><div class="tk">株を始めて</div><div id="tileDay" class="tv">—</div><div id="tileDaySub" class="ts">&nbsp;</div></div>
+    </div>
+  </section>
+
+  <section id="rowsCard" class="card rows"><div id="sortBar" class="sortbar"></div><div id="rows"></div></section>
+
+  <section class="card chart">
+    <div class="chart-head">
+      <h2>合計の損益の推移</h2>
+      <div class="seg" role="group" aria-label="グラフの期間">
+        <button type="button" id="viewToday" aria-pressed="true">今日（1分ごと）</button>
+        <button type="button" id="viewAll" aria-pressed="false">買ってから</button>
+      </div>
+    </div>
+    <div id="chartRange" class="chart-range num"></div>
+    <div id="chartWrap" class="chart-wrap">
+      <svg id="chart" role="img" aria-label="買ってからの合計損益の折れ線グラフ。左右の矢印キーで各時点の値を読めます。" tabindex="0"></svg>
+      <div id="tip" class="tip" hidden>
+        <div id="tipValue" class="tip-value num"></div>
+        <div id="tipTime" class="tip-time num"></div>
+      </div>
+    </div>
+    <div id="chartMarks" class="marks num" hidden>
+      <div><div class="mk">いちばん高かった時</div><div id="markHiV" class="mv"></div><div id="markHiT" class="mt"></div></div>
+      <div><div class="mk">いちばん低かった時</div><div id="markLoV" class="mv"></div><div id="markLoT" class="mt"></div></div>
+    </div>
+    <p id="chartEmpty" class="chart-empty" hidden>3社の株価がそろうと、買った時点からの線が出ます。</p>
+    <details class="table-view">
+      <summary>表で見る</summary>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>時刻</th><th>合計の損益</th></tr></thead>
+          <tbody id="chartTable"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <section id="logCard" class="card logcard" hidden>
+    <div class="log-head">
+      <h2>日ごとの記録</h2>
+      <span id="logCount" class="num"></span>
+    </div>
+    <svg id="logBars" role="img" aria-label="日ごとの損益の増減の棒グラフ" hidden></svg>
+    <div id="logTableWrap" class="log-scroll"></div>
+    <div class="logbtns">
+      <button type="button" class="logbtn log-export">バックアップを書き出す</button>
+      <button type="button" class="logbtn log-import">バックアップを読み込む</button>
+    </div>
+    <p class="logmsg" aria-live="polite"></p>
+    <p class="lognote">記録はこのパソコンのChromeの中に保存されます。ページを閉じても残り、ファイルを新しくしても引き継がれます。Chromeの閲覧データを消すと消えるので、ときどきバックアップを書き出してください。</p>
+  </section>
+
+  <section id="todoCard" class="card todo">
+    <div class="todo-head"><h2>やることリスト</h2><span id="todoCount" class="todo-count num"></span></div>
+    <form id="todoForm" class="todo-form" autocomplete="off">
+      <input id="todoInput" type="text" placeholder="やることを書く（例：NVDAの約定単価を確認）" maxlength="120">
+      <button type="submit">追加</button>
+    </form>
+    <ul id="todoList" class="todo-list"></ul>
+    <p id="todoEmpty" class="todo-empty">まだありません。上の欄に書くか、メモの「やることへ」で移せます。</p>
+  </section>
+
+  <section id="memoCard" class="card memo">
+    <div id="memoSeg" class="memo-seg" hidden>
+      <button type="button" data-v="todo">やること <b id="segTodoN" class="num"></b></button>
+      <button type="button" data-v="memo">メモ <b id="segMemoN" class="num"></b></button>
+    </div>
+    <h2 id="memoTitle">メモ</h2>
+    <ul id="memoList"></ul>
+  </section>
+
+  <section id="nextCard" class="card next calx" hidden>
+    <div class="next-head">
+      <h2>次の決算</h2>
+      <button type="button" id="calToggle" class="chip" aria-expanded="false">カレンダーを全部見る</button>
+    </div>
+    <div id="nextList" class="list"></div>
+  </section>
+
+  <div id="notice" class="notice" role="status"></div>
+
+  <section class="card status">
+    <span id="statusText" class="num">読み込み中…</span>
+    <button id="reload" type="button">いま更新</button>
+  </section>
+  <section id="logLine" class="card logline" hidden>
+    <span id="logLineText" class="num"></span>
+    <span class="logbtns">
+      <button type="button" class="logbtn log-export">書き出す</button>
+      <button type="button" class="logbtn log-import">読み込む</button>
+    </span>
+    <span class="logmsg" aria-live="polite"></span>
+  </section>
+
+  <footer>
+    <p>赤がプラス、緑がマイナスです（証券会社の画面と同じ色づかい）。</p>
+    <p>売りラインは、買値から−35%と、+15〜20%の株価です。届いても自動では売られません。</p>
+    <p>株価は無料の非公式データで、実際より15〜20分ほど遅れます。データ元の都合で止まることがあります。</p>
+    <p>正確な損益は楽天証券の「保有商品一覧」で確認してください。</p>
+  </footer>
+  </div>
+
+  <section id="cal" class="calx" hidden>
+    <h2>決算カレンダー 2026年11月下旬〜12月</h2>
+    <p class="lead">2026年11月20日時点の予定と株価です。発表日は変わることがあるので、直前に各社のIRページで確かめてください。</p>
+    <div class="filters" role="group" aria-label="表示の切り替え">
+      <button class="chip" id="calAll" type="button" aria-pressed="true">すべて</button>
+      <button class="chip" id="calHalf" type="button" aria-pressed="false">中間決算だけ</button>
+      <button class="chip" id="calBig" type="button" aria-pressed="false">時価総額1,000億円以上</button>
+    </div>
+    <p class="count num" id="calCount" aria-live="polite"></p>
+    <dl class="legend card">
+      <div><dt><span class="tag half">中間決算</span></dt><dd>半年分の成績（第2四半期）</dd></div>
+      <div><dt><span class="tag full">本決算</span></dt><dd>1年分の成績と、来期の予想</dd></div>
+      <div><dt><span class="tag">第1・第3四半期</span></dt><dd>3か月分・9か月分の途中経過</dd></div>
+    </dl>
+    <div id="calList" class="list"></div>
+    <div class="calfoot">
+      <p>株価は2026年11月20日の終値で、調べた時点の値段です。このカレンダーの株価は自動では更新されません。</p>
+      <p>左に青い線がある会社は、時価総額が1,000億円以上です。時価総額は11月20日時点。</p>
+      <p>株価の出典：Yahoo!ファイナンスの株価データ。日付と決算の種類の出典：<a href="https://www.traders.co.jp/market_jp/earnings_calendar/all/all_ex_etf/1">トレーダーズ・ウェブ 決算発表スケジュール</a>、<a href="https://www.itoen.co.jp/ir/schedule/">伊藤園 IRカレンダー</a>。</p>
+      <p>予定の一覧で、売買をすすめるものではありません。</p>
+    </div>
+  </section>
+
+  <section id="pageSold" hidden>
+    <h1>換金済（売った株）</h1>
+    <div id="soldBody"></div>
+  </section>
+
+  <section id="pageTodo" hidden>
+    <h1>やること</h1>
+    <div id="todoTabBody"></div>
+  </section>
+
+  <section id="pageLog" hidden>
+    <h1>記録（このパソコンに保存）</h1>
+    <div id="logTabBody"></div>
+  </section>
+  <input type="file" id="logFile" accept=".json,application/json" hidden>
+</main>
+
+<script>
+// ===== 保有株。売り買いしたら、ここの数字を書きかえる =====
+var HOLDINGS = [
+  { code: "9984", name: "ソフトバンクグループ", shares: 4, cost: 3039 },
+  { code: "3778", name: "さくらインターネット", shares: 4, cost: 2699 },
+  // 11/24 に追加。買値は楽天証券（iSPEED）の保有銘柄画面の評価額と評価損益から計算した値
+  { code: "8035", name: "東京エレクトロン",     shares: 1, cost: 9338,  at: "2026-11-24T09:57:00+09:00" },
+  { code: "6920", name: "レーザーテック",       shares: 1, cost: 34085, at: "2026-11-24T09:57:00+09:00" },
+  // 米国株は usd: true。買値は円（円貨決済）。仮の値：最初の2株はプレマーケット約156ドル×158.8円、
+  // 11/25注文の3株目は11/24終値155.38ドル×約159円。3株の平均。約定したら実際の値に直す
+  { code: "NVDA", name: "エヌビディア",         shares: 3, cost: 24750, at: "2026-11-24T23:30:00+09:00", tmp: true, usd: true },
+  // 11/25 15:22ごろ、かぶミニで分散用に追加。仮の買値は11/25 9:23の株価＋スプレッド0.22%。約定したら実際の値に直す
+  { code: "9432", name: "NTT",                  shares: 50, cost: 169.1, at: "2026-11-25T15:22:00+09:00", tmp: true },
+  { code: "9020", name: "JR東日本",             shares: 3, cost: 4081,  at: "2026-11-25T15:22:00+09:00", tmp: true },
+  { code: "9201", name: "JAL",                  shares: 1, cost: 3592,  at: "2026-11-25T15:22:00+09:00", tmp: true },
+  // 11/30 13:28ごろ、かぶミニで10株。決算（11/30 15:30予定）の前に購入。仮の買値は今朝の気配2,849円＋スプレッド0.22%
+  { code: "4369", name: "トリケミカル研究所",   shares: 10, cost: 2855, at: "2026-11-30T13:28:00+09:00", tmp: true }
+];
+// 売った株（換金済）。price＝売った値段（1株・円）、soldAt＝売った日時。売ったらここに移す
+var SOLD = [
+  // 11/30 13:20ごろ、かぶミニで利確。tmp: true の売値は仮（お昼すぎの株価からスプレッド0.22%を引いた値）。約定単価がわかったら直す
+  { code: "6857", name: "アドバンテスト", shares: 1, cost: 24194, price: 27884, at: "2026-11-20T10:57:00+09:00", soldAt: "2026-11-30T13:19:00+09:00", tmp: true },
+  { code: "285A", name: "キオクシアHD",   shares: 1, cost: 7975,  price: 9254,  at: "2026-11-24T09:57:00+09:00", soldAt: "2026-11-30T13:19:00+09:00", tmp: true }
+];
+var REFRESH_SEC = 60;   // 何秒ごとに取りにいくか
+var SELL_DOWN = -0.35;  // 下の売りライン：買値から−35%（2026/11/25に−10%から変更）
+var SELL_UP_FROM = 0.15; // 上の売りライン：買値から+15%〜+20%のあいだで売る（2026/11/30に+20%から変更）
+var SELL_UP = 0.20;
+var PURCHASED_AT = "2026-11-20T10:57:00+09:00";  // 買った日時（グラフの始点）
+var LAYOUT = "tabs";  // 損益と決算カレンダーの並べ方： "tabs"＝上のボタンで切り替え / "stack"＝縦に並べる / "next"＝損益の下に直近だけ
+var MARKET_STYLE = "card";   // 切り替えの置き場所： "top"＝合計の上に大きく / "card"＝合計の枠の中 / "title"＝見出しの横に小さく
+var SESSION_STYLE = "card";
+var US_SESSION_STYLE = "swap"; // 外国株を押したとき： "swap"＝米国の時間に入れ替え / "both"＝米国＋日本の小さい行 / "timeline"＝米国の1日を帯で表示
+var HOLIDAY_STYLE = "line";   // 休みの前の日のお知らせ： "line"＝残り時間の帯の中に1行 / "banner"＝帯の上に別の枠 / "badge"＝帯の右上に札  // 取引時間のタイムリミットの見せ方： "chip"＝上の札に1つ足す / "card"＝一番上に残り時間の帯 / "title"＝見出しの横に小さく
+var INFO_STYLE = "chips";
+var PER_DAY_STYLE = "inday";  // 1日あたりの損益の見せ方： "chip"＝3つ目の札 / "under"＝大きな損益のすぐ下 / "inday"＝「何日目」の札の中   // 投資額と何日目の見せ方： "sub"＝合計の下の行 / "chips"＝合計の上に2つの札 / "tiles"＝合計の下に3つの枠
+var MARK_STYLE = "lines";
+var TODO_STYLE = "tab";
+var SOLD_STYLE = "cards";  // 換金済タブの見せ方： "cards"＝合計＋1件ずつのカード / "table"＝合計＋表 / "month"＝月ごとにまとめる  // やることリストの置き場所： "card"＝メモの上に別の枠 / "inmemo"＝メモの枠の中で切り替え / "tab"＝上のタブに「やること」
+var SORT_STYLE = "seg";   // 並び替えの見せ方： "seg"＝保有株の上にボタン4つ / "select"＝見出し＋選ぶ欄 / "head"＝項目名の見出しを押して並べる  // 最高・最低の見せ方： "label"＝点と金額 / "lines"＝点線 / "tiles"＝グラフの下に数字
+
+// ===== メモ。足すときは、ここに1行ふやす =====
+var MEMOS = [
+  { date: "2026/11/25", text: "分散用にNTT 50株・JR東日本 3株・JAL 1株を買った（予算28,570円）",
+    note: "半導体と違う動きをする銘柄として。NTT（ドコモの親会社）、JR東日本（Suica）、JAL（日本航空）。100株未満なのでNTTの優待（dポイント）は対象外。11/25 9:23の株価はNTT 168.7円、JR東日本 4,072円、JAL 3,584円" },
+  { date: "2026/11/25", text: "エヌビディアをもう1株（合計3株）。サンディスクはやめるか検討中",
+    note: "エヌビディア（AI向け半導体の最大手。グラフィックボード「GeForce RTX」）11/24終値 155.38ドル。サンディスク（SDカード「SanDisk」）11/24終値 80.05ドル（約1万2,700円）。サンディスクはキオクシアと同じNAND型メモリの会社で、工場も共同運営しているので、キオクシアと値動きが重なりやすい" },
+  { date: "2026/11/25", text: "半導体の分散先として予算5万円で買う：NTT 100株＋JR東日本 5株＋JAL 3株（合計 約48,050円）",
+    note: "NTT（ドコモの親会社）100株 16,870円（168.7円。普通の現物注文で買う）、JR東日本（Suica）5株 約20,400円（4,072円）、JAL（日本航空）3株 約10,780円（3,584円）。JRとJALはかぶミニ（スプレッド0.22%込み）。株価は11/25 9:23時点（約20分遅れ）。持ち株との相関はNTT−0.32、JR−0.42、JAL−0.03" },
+  { date: "2026/11/24", text: "あとでエヌビディア1株とサンディスク1株を買う",
+    note: "外国株は10万円の予定でエヌビディア3株＋サンディスク1株。この日は入金上限で5万円だけ入れて、エヌビディアを2株注文。エヌビディア（AI向け半導体の最大手。グラフィックボード「GeForce RTX」）165.05ドル・約2万6,200円、サンディスク（SDカード「SanDisk」）87.71ドル・約1万3,900円。株価は米国11/23終値、1ドル＝158.8円" },
+  { date: "2026/11/24", text: "売買代金の上位5社も持っておきたい",
+    note: "11/20の売買代金トップ5。キオクシアHD（SDカード「KIOXIA EXCERIA」のメモリ会社）7,781円、アドバンテスト 26,620円（保有中）、ソフトバンクグループ 3,178円（保有中）、東京エレクトロン（半導体製造装置）9,026円、レーザーテック（半導体マスク検査装置）33,340円。株価は11/24 9:20時点" },
+  { date: "2026/11/20", text: "キーワード：貼り薬、トレーディングカード",
+    note: "この日に大きく上がった2社から。メドレックス（貼り薬にする技術を持つ創薬ベンチャー。11/20終値 107円）、アクセルマーク（ネット広告からトレカ販売に軸足を移している会社。11/20終値 185円）" },
+  { date: "2026/11/20", text: "LITALICO（7366）を買うつもり",
+    note: "障害のある人の就労支援と、子どもの発達支援の教室を運営。「LITALICOワークス」「LITALICOジュニア」。11/20終値 1,976円" }
+];
+(function () {
+  var ul = document.getElementById("memoList");
+  for (var i = 0; i < MEMOS.length; i++) {
+    var li = document.createElement("li"), a = document.createElement("div"), b = document.createElement("div");
+    a.className = "md num"; a.textContent = MEMOS[i].date;
+    b.className = "mx"; b.textContent = MEMOS[i].text;
+    li.appendChild(a); li.appendChild(b);
+    if (MEMOS[i].note) { var c = document.createElement("div"); c.className = "mn"; c.textContent = MEMOS[i].note; li.appendChild(c); }
+    li.setAttribute("data-mi", i);
+    ul.appendChild(li);
+  }
+  document.getElementById("memoCard").hidden = MEMOS.length === 0;
+})();
+// ==========================================================
+
+// ===== 換金済（売った株） =====
+function soldPl(x) { return (x.price - x.cost) * x.shares; }
+function soldDays(x) {
+  if (!x.at || !x.soldAt) return null;
+  return Math.max(1, Math.round((new Date(x.soldAt) - new Date(x.at)) / 86400000));
+}
+function signedCls(v) { return v > 0 ? "up" : v < 0 ? "down" : "flat"; }
+function mdOf(iso) { var d = new Date(iso); return (d.getMonth() + 1) + "/" + d.getDate(); }
+// 利確のグラフ：1回ごとの損益（棒）と、そこまでの累計（線）。どちらも円なので軸は1本
+function soldChart(list) {
+  var xs = list.slice().sort(function (a, b) { return new Date(a.soldAt) - new Date(b.soldAt); });
+  var run = 0, pts = xs.map(function (x) { var v = soldPl(x); run += v; return { x: x, v: v, c: run }; });
+  var W = 360, H = 210, L = 46, R = 10, T = 14, B = 42;
+  var vals = [0]; pts.forEach(function (p) { vals.push(p.v, p.c); });
+  var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+  if (mx === mn) mx = mn + 1;
+  var pad = (mx - mn) * 0.12; mx += pad; if (mn < 0) mn -= pad;
+  function niceStep(r) { var e = Math.pow(10, Math.floor(Math.log10(r / 4))), f = r / 4 / e; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * e; }
+  var st = niceStep(mx - mn), y0 = Math.floor(mn / st) * st, y1 = Math.ceil(mx / st) * st;
+  function Y(v) { return T + (y1 - v) / (y1 - y0) * (H - T - B); }
+  var n = pts.length, slot = (W - L - R) / Math.max(n, 1), bw = Math.min(28, slot * 0.5);
+  function X(i) { return L + slot * (i + 0.5); }
+  var g = '';
+  for (var v = y0; v <= y1 + 1e-9; v += st) {
+    g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" class="sg' + (Math.abs(v) < 1e-9 ? ' z' : '') + '"/>' +
+      '<text x="' + (L - 6) + '" y="' + (Y(v) + 3.5).toFixed(1) + '" class="sy">' + (v === 0 ? '0' : (v > 0 ? '+' : '−') + Math.abs(v).toLocaleString("ja-JP")) + '</text>';
+  }
+  pts.forEach(function (p, i) {
+    var top = Math.min(Y(p.v), Y(0)), h = Math.max(1, Math.abs(Y(p.v) - Y(0)));
+    var tip = p.x.name + '　' + mdOf(p.x.soldAt) + ' 売却\n損益 ' + signedYen(p.v) + '・累計 ' + signedYen(p.c);
+    g += '<g class="sb"><title>' + tip + '</title><rect x="' + (X(i) - slot / 2).toFixed(1) + '" y="' + T + '" width="' + slot.toFixed(1) + '" height="' + (H - T - B) + '" class="hit"/>' +
+      '<rect x="' + (X(i) - bw / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3" class="' + (p.v >= 0 ? 'bu' : 'bd') + '"/></g>' +
+      '<text x="' + X(i).toFixed(1) + '" y="' + (H - B + 15) + '" class="sx">' + p.x.name.replace(/HD$|ホールディングス$/, "").slice(0, 7) + '</text>' +
+      '<text x="' + X(i).toFixed(1) + '" y="' + (H - B + 29) + '" class="sx m">' + mdOf(p.x.soldAt) + '</text>';
+  });
+  var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(p.c).toFixed(1); }).join(' ');
+  if (n > 1) g += '<path d="' + d + '" class="cl"/>';
+  pts.forEach(function (p, i) { g += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(p.c).toFixed(1) + '" r="4.5" class="cd"/>'; });
+  var last = pts[n - 1];
+  g += '<text x="' + Math.min(X(n - 1) + 8, W - R).toFixed(1) + '" y="' + (Y(last.c) - 8).toFixed(1) + '" class="cv' + (X(n - 1) + 8 > W - 70 ? ' r' : '') + '">累計 ' + signedYen(last.c) + '</text>';
+  return '<section class="card sold-chart"><div class="sc-head"><h2>利確の推移</h2>' +
+    '<div class="sc-key"><span><i class="kb"></i>1回ごとの損益</span><span><i class="kl"></i>累計</span></div></div>' +
+    '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="利確した損益の推移。累計 ' + signedYen(last.c) + '">' + g + '</svg></section>';
+}
+function renderSold() {
+  var box = $("soldBody"); if (!box) return;
+  if (!SOLD.length) {
+    box.innerHTML = '<section class="card sold-empty">まだ売った株はありません。<br>売ったら「◯◯を何株、いくらで売った」と教えてください。ここに追加します。</section>';
+    return;
+  }
+  var list = SOLD.slice().sort(function (a, b) { return new Date(b.soldAt) - new Date(a.soldAt); });
+  var tot = 0, win = 0, lose = 0, inv = 0;
+  list.forEach(function (x) { var v = soldPl(x); tot += v; inv += x.cost * x.shares; if (v > 0) win++; else if (v < 0) lose++; });
+  var html = '<section class="card sold-sum"><div class="sl">確定した損益（売った株の合計）</div>' +
+    '<div class="sv num ' + signedCls(tot) + '">' + signedYen(tot) + '</div>' +
+    '<div class="ss"><span>売った回数 <b class="num">' + list.length + '回</b></span><span>利益 <b class="num">' + win + '回</b>・損 <b class="num">' + lose + '回</b></span>' +
+    '<span>利回り <b class="num ' + signedCls(tot) + '">' + (tot >= 0 ? "+" : "") + (tot / inv * 100).toFixed(1) + '%</b></span></div>' +
+    '<div class="ss" style="margin-top:6px">NISAの中で売った利益に税金はかかりません</div></section>';
+  // 株を始めて◯日目・取引日◯日目（1日あたり）…利確した分だけで計算
+  var di = dayInfo(), per = tot / di.n;
+  html += '<div class="infobar num sold-info"><span class="ichip">株を始めて<b>' + di.n + '日目' + (di.trade ? '・取引日 ' + di.trade + '日目' : '') +
+    '（1日あたり <span class="' + signedCls(Math.round(per)) + '">' + signedYen(per) + '</span>）</b></span></div>';
+  html += soldChart(list);
+  function pct(x) { var v = (x.price / x.cost - 1) * 100; return (v >= 0 ? "+" : "") + v.toFixed(1) + "%"; }
+  if (SOLD_STYLE === "table") {
+    html += '<section class="card sold-list"><table class="sold-tbl"><thead><tr><th>銘柄</th><th>買値→売値</th><th>損益</th></tr></thead><tbody>';
+    list.forEach(function (x) {
+      var v = soldPl(x);
+      html += '<tr><td><div class="n">' + x.name + '</div><div class="m">' + mdOf(x.soldAt) + ' 売却・' + x.shares + '株</div></td>' +
+        '<td class="num">' + pyen(x.cost) + '<div class="m">→ ' + pyen(x.price) + (x.tmp ? '（仮）' : '') + '</div></td>' +
+        '<td class="num ' + signedCls(v) + '"><b>' + signedYen(v) + '</b><div class="m">' + pct(x) + '</div></td></tr>';
+    });
+    html += '</tbody><tfoot><tr><td>合計</td><td></td><td class="num ' + signedCls(tot) + '">' + signedYen(tot) + '</td></tr></tfoot></table></section>';
+  } else if (SOLD_STYLE === "month") {
+    var groups = {}, order = [];
+    list.forEach(function (x) { var d = new Date(x.soldAt), k = d.getFullYear() + "年" + (d.getMonth() + 1) + "月"; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(x); });
+    var run = 0, cum = {};
+    order.slice().reverse().forEach(function (k) { groups[k].forEach(function (x) { run += soldPl(x); }); cum[k] = run; });
+    order.forEach(function (k) {
+      var sub = groups[k].reduce(function (a, x) { return a + soldPl(x); }, 0);
+      html += '<section class="card sold-month"><div class="mh"><b>' + k + '</b><span class="num ' + signedCls(sub) + '">' + signedYen(sub) + '<em class="num">累計 ' + signedYen(cum[k]) + '</em></span></div>';
+      groups[k].forEach(function (x) { html += soldItem(x); });
+      html += '</section>';
+    });
+  } else {
+    html += '<section class="card sold-list">';
+    list.forEach(function (x) { html += soldItem(x); });
+    html += '</section>';
+  }
+  function soldItem(x) {
+    var v = soldPl(x), dd = soldDays(x);
+    return '<div class="sold-item"><div class="nm">' + x.name + '</div>' +
+      '<div class="pv num ' + signedCls(v) + '">' + signedYen(v) + '<small>' + pct(x) + '</small></div>' +
+      '<div class="mt num">' + x.code + '・' + x.shares + '株</div>' +
+      '<div class="dt num"><span>買値 <b>' + pyen(x.cost) + '</b> → 売値 <b>' + pyen(x.price) + '</b>' + (x.tmp ? '（仮）' : '') + '</span>' +
+      '<span>' + mdOf(x.soldAt) + ' に売却' + (dd ? '（' + dd + '日持った）' : '') + '</span></div></div>';
+  }
+  box.innerHTML = html;
+}
+
+// ===== やることリスト（このパソコンのChromeに保存。チェックしても消さずに薄く残す） =====
+var TODO_KEY = "kabuTodo.v1";
+var todos = [];
+try { todos = JSON.parse(localStorage.getItem(TODO_KEY) || "[]") || []; } catch (e) { todos = []; }
+function saveTodos() { try { localStorage.setItem(TODO_KEY, JSON.stringify(todos)); } catch (e) {} }
+function memoKey(m) { return m.date + "|" + m.text; }
+function mdText(ms) { var d = new Date(ms); return (d.getMonth() + 1) + "/" + d.getDate(); }
+function addTodo(text, from, note) {
+  text = (text || "").trim();
+  if (!text) return;
+  todos.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text: text, note: note || "", from: from || "", at: Date.now(), done: null });
+  saveTodos(); renderTodos();
+}
+function toggleTodo(id, on) {
+  for (var i = 0; i < todos.length; i++) if (todos[i].id === id) todos[i].done = on ? Date.now() : null;
+  saveTodos(); renderTodos();
+}
+function todoLi(t) {
+  var li = document.createElement("li");
+  if (t.done) li.className = "done";
+  var cb = document.createElement("input");
+  cb.type = "checkbox"; cb.checked = !!t.done; cb.setAttribute("aria-label", t.text);
+  cb.addEventListener("change", function () { toggleTodo(t.id, this.checked); });
+  var box = document.createElement("div"), a = document.createElement("div"), m = document.createElement("div");
+  a.className = "tt"; a.textContent = t.text;
+  m.className = "tm num";
+  m.textContent = mdText(t.at) + " 追加" + (t.from ? "（メモから）" : "") + (t.done ? "・" + mdText(t.done) + " 済み" : "");
+  box.appendChild(a);
+  if (t.note) { var n = document.createElement("div"); n.className = "tn"; n.textContent = t.note; box.appendChild(n); }
+  box.appendChild(m);
+  li.appendChild(cb); li.appendChild(box);
+  return li;
+}
+function renderTodos() {
+  var ul = $("todoList"); if (!ul) return;
+  ul.innerHTML = "";
+  var open = todos.filter(function (t) { return !t.done; });
+  var done = todos.filter(function (t) { return t.done; });
+  if (TODO_STYLE === "card") {
+    // 追加した順のまま。終わったものもその場で薄くなる
+    todos.forEach(function (t) { ul.appendChild(todoLi(t)); });
+  } else {
+    // まだのものを上に、終わったものは下にまとめる
+    open.forEach(function (t) { ul.appendChild(todoLi(t)); });
+    if (done.length) {
+      var dv = document.createElement("li"); dv.className = "divider-li"; dv.style.cssText = "display:block;padding:0;border:0";
+      var sp = document.createElement("span"); sp.className = "divider num"; sp.textContent = "終わったこと（" + done.length + "）";
+      dv.appendChild(sp); ul.appendChild(dv);
+      done.sort(function (a, b) { return b.done - a.done; }).forEach(function (t) { ul.appendChild(todoLi(t)); });
+    }
+  }
+  $("todoEmpty").hidden = todos.length > 0;
+  $("todoCount").textContent = todos.length ? "残り " + open.length + "件" + (done.length ? "・済み " + done.length + "件" : "") : "";
+  if ($("segTodoN")) $("segTodoN").textContent = open.length;
+  if ($("tabTodo")) $("tabTodo").textContent = open.length ? "やること（" + open.length + "）" : "やること";
+  // メモ側のボタン
+  var keys = {};
+  todos.forEach(function (t) { if (t.from) keys[t.from] = 1; });
+  var lis = document.querySelectorAll("#memoList li[data-mi]");
+  for (var i = 0; i < lis.length; i++) {
+    var mi = +lis[i].getAttribute("data-mi"), mm = MEMOS[mi], btn = lis[i].querySelector(".to-todo");
+    if (!btn) {
+      btn = document.createElement("button"); btn.type = "button"; btn.className = "to-todo";
+      (function (memo) { btn.addEventListener("click", function () { addTodo(memo.text, memoKey(memo), ""); }); })(mm);
+      var kids = Array.prototype.slice.call(lis[i].children);
+      lis[i].classList.add("has-btn");
+      lis[i].insertBefore(btn, kids[1] || null);
+    }
+    var added = !!keys[memoKey(mm)];
+    btn.disabled = added;
+    btn.textContent = added ? "追加済み ✓" : (TODO_STYLE === "tab" ? "＋やることへ" : "やることへ →");
+  }
+}
+function setupTodos() {
+  $("todoForm").addEventListener("submit", function (e) {
+    e.preventDefault(); addTodo($("todoInput").value, "", ""); $("todoInput").value = "";
+  });
+  var card = $("todoCard");
+  if (TODO_STYLE === "inmemo") {
+    // メモの枠の中で「やること／メモ」を切り替える
+    var memo = $("memoCard"), seg = $("memoSeg");
+    card.classList.add("inmemo");
+    memo.insertBefore(card, $("memoTitle"));
+    seg.hidden = false; $("memoTitle").hidden = true;
+    $("segMemoN").textContent = MEMOS.length;
+    var view = "todo";
+    try { view = localStorage.getItem("kabuMemoView") || "todo"; } catch (e) {}
+    function setView(v) {
+      view = v; card.hidden = v !== "todo"; $("memoList").hidden = v !== "memo";
+      var bs = seg.querySelectorAll("button");
+      for (var i = 0; i < bs.length; i++) bs[i].classList.toggle("on", bs[i].getAttribute("data-v") === v);
+      try { localStorage.setItem("kabuMemoView", v); } catch (e) {}
+    }
+    var bs = seg.querySelectorAll("button");
+    for (var i = 0; i < bs.length; i++) bs[i].addEventListener("click", function () { setView(this.getAttribute("data-v")); });
+    memo.hidden = false;
+    setView(view);
+  } else if (TODO_STYLE === "tab") {
+    $("todoTabBody").appendChild(card);
+  }
+  renderTodos();
+}
+// ==========================================================
+
+// 株価の取得元（Yahoo Finance の公開チャートデータを、中継サービス経由で読む）
+var PROXIES = [
+  function (u) { return "https://r.jina.ai/" + u; },
+  function (u) { return "https://api.allorigins.win/raw?url=" + encodeURIComponent(u); }
+];
+
+// 返ってきた文字の中から、項目名のすぐ後ろの数字を1つ取り出す
+function pickNumber(text, re) {
+  var m = text.match(re);
+  return m ? parseFloat(m[1]) : null;
+}
+
+var quotes = {};        // code -> { price, prev, time }
+var failed = {};        // code -> true（直近の取得に失敗）
+var lastFetch = null;   // 最後に取得を試みた時刻
+var countdown = REFRESH_SEC;
+var busy = false;
+var refreshAgain = false;   // 取得中に期間を切り替えたら、終わってからもう一度取る
+
+function $(id) { return document.getElementById(id); }
+function yen(n) { return "¥" + Math.round(n).toLocaleString("ja-JP"); }
+// 株価・買値用：1,000円未満で端数があるとき（NTTなど）は小数1桁まで出す
+function pyen(n) {
+  if (Math.abs(n) < 1000 && Math.abs(n - Math.round(n)) >= 0.05) return "¥" + n.toFixed(1);
+  return yen(n);
+}
+function signedYen(n) {
+  var r = Math.round(n);
+  if (r > 0) return "+" + yen(r);
+  if (r < 0) return "−" + yen(-r);
+  return "±" + yen(0);
+}
+function signedPct(x) {
+  var s = (Math.abs(x) * 100).toFixed(2) + "%";
+  if (x > 0.00005) return "+" + s;
+  if (x < -0.00005) return "−" + s;
+  return "±" + s;
+}
+function cls(n) { return n > 0 ? "up" : (n < 0 ? "down" : "flat"); }
+function hhmm(d) {
+  return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+}
+function setClass(el, base, c) { el.className = base + " " + c; }
+
+// 買ってからの日数に合わせて、グラフ用データの細かさを決める
+var chartView = "today";   // "today" = 今日を1分きざみ / "all" = 買ってから全部
+function chartParams() {
+  if (chartView === "today") return { q: "interval=1m&range=1d", step: 60, today: true };
+  var days = (Date.now() - new Date(PURCHASED_AT).getTime()) / 86400000;
+  if (days < 4) return { q: "interval=15m&range=5d", step: 900 };
+  if (days < 25) return { q: "interval=60m&range=1mo", step: 3600 };
+  if (days < 170) return { q: "interval=1d&range=6mo", step: 23400 };
+  return { q: "interval=1d&range=2y", step: 23400 };
+}
+function dayKey(sec) {
+  var d = new Date(sec * 1000);
+  return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+}
+
+// ===== すべて／日本株／外国株 =====
+var market = "all";
+try { var savedMkt = localStorage.getItem("kabuMarket"); if (savedMkt === "jp" || savedMkt === "us") market = savedMkt; } catch (e) {}
+function inScope(h) { return market === "all" || (market === "us") === !!h.usd; }
+function scoped() { return HOLDINGS.filter(inScope); }
+function paintMarket() {
+  var bs = $("mkt").querySelectorAll("button");
+  for (var i = 0; i < bs.length; i++) bs[i].setAttribute("aria-pressed", bs[i].getAttribute("data-m") === market ? "true" : "false");
+}
+function setupMarket() {
+  var el = $("mkt");
+  if (MARKET_STYLE === "card") { var c = document.querySelector(".card.total"); c.insertBefore(el, c.firstChild); el.className += " mkt-card"; }
+  else if (MARKET_STYLE === "title") { $("mktSlotTitle").appendChild(el); el.className += " mkt-title"; }
+  el.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-m]"); if (!b) return;
+    market = b.getAttribute("data-m");
+    try { localStorage.setItem("kabuMarket", market); } catch (e2) {}
+    paintMarket(); render(); renderLog(); renderSession();
+  });
+  paintMarket();
+}
+
+// 日本株は「4桁のコード.T」、米国株と為替はそのまま（NVDA、JPY=X）
+function ysym(code) { return /^[0-9][0-9A-Z]{3}$/.test(code) ? code + ".T" : code; }
+async function fetchQuote(code, override) {
+  var cp = override || chartParams();
+  var isJp = ysym(code) !== code;
+  // 米国株の「前日」はニューヨークの日付で区切る（日本時間から14時間戻す）
+  var dk = isJp ? dayKey : function (t) { return dayKey(t - 14 * 3600); };
+  var url = "https://query1.finance.yahoo.com/v8/finance/chart/" + ysym(code) + "?" + cp.q + "&_=" + Date.now();
+  var lastErr = new Error("取得できませんでした");
+  for (var i = 0; i < PROXIES.length; i++) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 8000);
+    try {
+      var res = await fetch(PROXIES[i](url), { signal: ctrl.signal, cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      var text = await res.text();
+      var price = pickNumber(text, /"regularMarketPrice\\?"\s*:\s*(-?[0-9.]+)/);
+      var time = pickNumber(text, /"regularMarketTime\\?"\s*:\s*([0-9]+)/);
+      if (price === null || time === null) throw new Error("株価なし");
+
+      // グラフ用の足（一定時間ごとの終値）と、前日の終値を取り出す
+      var bars = [], prev = null, volSum = 0, turnSum = 0;
+      var a = text.indexOf('{"chart"'), b = text.lastIndexOf("}");
+      if (a >= 0 && b > a) {
+        try {
+          var r0 = JSON.parse(text.slice(a, b + 1)).chart.result[0];
+          var ts = r0.timestamp || [];
+          var cl = (r0.indicators && r0.indicators.quote && r0.indicators.quote[0] && r0.indicators.quote[0].close) || [];
+          var vo = (r0.indicators && r0.indicators.quote && r0.indicators.quote[0] && r0.indicators.quote[0].volume) || [];
+          var today = dk(time);
+          for (var k = 0; k < ts.length; k++) {
+            if (typeof cl[k] !== "number") continue;
+            if (dk(ts[k]) === today && typeof vo[k] === "number") { volSum += vo[k]; turnSum += vo[k] * cl[k]; }
+            if (dk(ts[k]) !== today) prev = cl[k];
+            bars.push({ t: Math.min(ts[k] + cp.step, time), c: cl[k] });
+          }
+          // 今日だけのデータには前日の足がないので、データ元が持っている前日終値を使う
+          if (prev === null && cp.today && cp.q.indexOf("range=1d") >= 0 && typeof r0.meta.chartPreviousClose === "number") prev = r0.meta.chartPreviousClose;
+        } catch (e2) { bars = []; prev = null; }
+      }
+      clearTimeout(timer);
+      // 出来高と売買代金（今日の分）。出来高はデータ元の合計を優先し、売買代金は足ごとの「株数×値段」の合計
+      var vol = pickNumber(text, /"regularMarketVolume\\?"\s*:\s*([0-9.]+)/);
+      if (vol === null && volSum > 0) vol = volSum;
+      var turn = turnSum > 0 ? turnSum * (vol && volSum > 0 ? vol / volSum : 1) : (vol !== null ? vol * price : null);
+      return { price: price, prev: prev, time: time, bars: bars, vol: vol, turn: turn };
+    } catch (e) {
+      lastErr = e;
+    }
+    clearTimeout(timer);
+  }
+  throw lastErr;
+}
+
+// ===== 米国株は1ドル何円かを取ってきて、円に直して扱う =====
+var fxRate = null;   // 1ドル＝何円
+async function refreshFx() {
+  if (!HOLDINGS.some(function (h) { return h.usd; })) return;
+  try { fxRate = (await fetchQuote("JPY=X", { q: "interval=1d&range=5d", step: 23400 })).price; } catch (e) {}
+}
+async function getQuote(h, override) {
+  var q = await fetchQuote(h.code, override);
+  if (!h.usd) return q;
+  if (!fxRate) throw new Error("為替を取得できませんでした");
+  var fx = fxRate;
+  q.usd = q.price; q.fx = fx;
+  q.price = q.price * fx;
+  if (typeof q.turn === "number") q.turn = q.turn * fx;
+  if (typeof q.prev === "number") q.prev = q.prev * fx;
+  q.bars = q.bars.map(function (b) { return { t: b.t, c: b.c * fx }; });
+  return q;
+}
+
+function buildRows() {
+  var html = "";
+  for (var i = 0; i < HOLDINGS.length; i++) {
+    var h = HOLDINGS[i];
+    html +=
+      '<div class="row" id="row-' + h.code + '">' +
+        '<div><div class="name">' + h.name + '</div>' +
+        '<div class="meta num">' + h.code + '・' + h.shares + '株・買値 ' + pyen(h.cost) + (h.tmp ? '（仮）' : '') + '</div></div>' +
+        '<div><div class="pl num flat" data-f="pl">—</div><div class="plpct num flat" data-f="plpct">&nbsp;</div></div>' +
+        '<div class="price num" data-f="price">株価を取得中…</div>' +
+        '<div class="vols num" data-f="vols"></div>' +
+        '<div class="lines num" data-f="lines">' +
+          '<span>下の売りライン <b>' + yen(h.cost * (1 + SELL_DOWN)) + '</b></span>' +
+          '<span>上の売りライン <b>' + yen(h.cost * (1 + SELL_UP_FROM)) + '〜' + yen(h.cost * (1 + SELL_UP)) + '</b></span>' +
+        '</div>' +
+      '</div>';
+  }
+  $("rows").innerHTML = html;
+}
+
+// ===== 保有株の並び替え（売買代金・出来高・株価） =====
+var SORT_KEYS = [
+  { k: "none",  label: "買った順" },
+  { k: "turn",  label: "売買代金" },
+  { k: "vol",   label: "出来高" },
+  { k: "price", label: "株価" },
+  { k: "pl",    label: "利益" }
+];
+var sortKey = "none", sortDesc = true;
+try {
+  var sv = JSON.parse(localStorage.getItem("kabuSort") || "null");
+  if (sv && SORT_KEYS.some(function (o) { return o.k === sv.k; })) { sortKey = sv.k; sortDesc = sv.d !== false; }
+} catch (e) {}
+function fmtVol(v) {
+  if (typeof v !== "number") return "—";
+  if (v >= 1e8) return (v / 1e8).toFixed(v >= 1e9 ? 1 : 2) + "億株";
+  if (v >= 1e4) return Math.round(v / 1e4).toLocaleString("ja-JP") + "万株";
+  return Math.round(v).toLocaleString("ja-JP") + "株";
+}
+function fmtTurn(v) {
+  if (typeof v !== "number") return "—";
+  if (v >= 1e12) return "約" + (v / 1e12).toFixed(2) + "兆円";
+  if (v >= 1e8) return "約" + (v >= 1e10 ? Math.round(v / 1e8).toLocaleString("ja-JP") : (v / 1e8).toFixed(1)) + "億円";
+  if (v >= 1e4) return "約" + Math.round(v / 1e4).toLocaleString("ja-JP") + "万円";
+  return "約" + Math.round(v).toLocaleString("ja-JP") + "円";
+}
+function sortVal(h) {
+  var q = quotes[h.code];
+  if (!q) return null;
+  // 利益：いまの評価損益（円）。プラスが大きい順
+  var v = sortKey === "turn" ? q.turn : sortKey === "vol" ? q.vol : sortKey === "pl" ? (q.price - h.cost) * h.shares : q.price;
+  return typeof v === "number" ? v : null;
+}
+function sortRows() {
+  var order = HOLDINGS.map(function (h, i) { return { h: h, i: i, v: sortKey === "none" ? null : sortVal(h) }; });
+  if (sortKey !== "none") {
+    order.sort(function (a, b) {
+      if (a.v === null && b.v === null) return a.i - b.i;
+      if (a.v === null) return 1;
+      if (b.v === null) return -1;
+      return sortDesc ? b.v - a.v : a.v - b.v;
+    });
+  }
+  var box = $("rows");
+  order.forEach(function (o) { var el = $("row-" + o.h.code); if (el) box.appendChild(el); });
+  // 並べている項目の数字を目立たせる
+  var rs = box.querySelectorAll(".row");
+  for (var r = 0; r < rs.length; r++) {
+    var sp = rs[r].querySelectorAll('[data-f="vols"] span, [data-f="price"] span');
+    for (var j = 0; j < sp.length; j++) {
+      var t = sp[j].textContent;
+      var on = (sortKey === "vol" && t.indexOf("出来高") === 0) || (sortKey === "turn" && t.indexOf("売買代金") === 0) || (sortKey === "price" && t.indexOf("株価") === 0);
+      sp[j].classList.toggle("sorted", on);
+    }
+    var pe = rs[r].querySelector('[data-f="pl"]');
+    if (pe) pe.parentNode.classList.toggle("plsorted", sortKey === "pl");
+  }
+  renderSortUI();
+}
+function setSort(k) {
+  if (k === sortKey && k !== "none") sortDesc = !sortDesc;   // 同じ項目をもう一度押すと逆順
+  else { sortKey = k; sortDesc = true; }
+  try { localStorage.setItem("kabuSort", JSON.stringify({ k: sortKey, d: sortDesc })); } catch (e) {}
+  sortRows();
+  var rowsEls = document.querySelectorAll("#rows .row"), seen = false;
+  for (var r = 0; r < rowsEls.length; r++) { rowsEls[r].classList.toggle("firstvis", !rowsEls[r].hidden && !seen); if (!rowsEls[r].hidden) seen = true; }
+}
+function arrow(k) { return (k === sortKey && k !== "none") ? (sortDesc ? " ▼" : " ▲") : ""; }
+function renderSortUI() {
+  var box = $("sortBar");
+  if (!box) return;
+  var html = "";
+  if (SORT_STYLE === "seg") {
+    html = '<span class="sl">並び順</span><div class="seg">' + SORT_KEYS.map(function (o) {
+      return '<button type="button" data-k="' + o.k + '" class="' + (o.k === sortKey ? "on" : "") + '">' + o.label + arrow(o.k) + '</button>';
+    }).join("") + '</div>';
+  } else if (SORT_STYLE === "select") {
+    var cur = SORT_KEYS.filter(function (o) { return o.k === sortKey; })[0];
+    html = '<span class="st">保有株 <b class="num">' + scoped().length + '</b>銘柄</span>' +
+      '<label class="sel"><span>並び替え</span><select id="sortSel">' + SORT_KEYS.map(function (o) {
+        return '<option value="' + o.k + '"' + (o.k === sortKey ? " selected" : "") + '>' + o.label + (o.k === "none" ? "" : "順") + '</option>';
+      }).join("") + '</select></label>';
+    if (cur && cur.k !== "none") html += '<button type="button" class="rev" data-k="' + cur.k + '">' + (sortDesc ? "▼" : "▲") + '</button>';
+  } else {
+    html = SORT_KEYS.slice(1).map(function (o) {
+      return '<button type="button" data-k="' + o.k + '" class="hd' + (o.k === sortKey ? " on" : "") + '">' + o.label + '<i>' + (o.k === sortKey ? (sortDesc ? "▼" : "▲") : "▽") + '</i></button>';
+    }).join("") + (sortKey !== "none" ? '<button type="button" class="hd reset" data-k="none">元に戻す</button>' : "");
+  }
+  if (box.getAttribute("data-html") === html) return;
+  box.setAttribute("data-html", html);
+  box.innerHTML = html;
+  box.className = "sortbar sort-" + SORT_STYLE;
+  var bs = box.querySelectorAll("button[data-k]");
+  for (var i = 0; i < bs.length; i++) bs[i].onclick = function () { setSort(this.getAttribute("data-k")); };
+  var sel = $("sortSel");
+  if (sel) sel.onchange = function () { setSort(this.value); };
+}
+
+function render() {
+  var totalCost = 0, totalValue = 0, have = 0, oldest = null, anyHit = false;
+  for (var i = 0; i < HOLDINGS.length; i++) {
+    var h = HOLDINGS[i], q = quotes[h.code], row = $("row-" + h.code);
+    row.hidden = !inScope(h);
+    if (row.hidden) continue;
+    var cost = h.cost * h.shares;
+    totalCost += cost;
+    var plEl = row.querySelector('[data-f="pl"]');
+    var pctEl = row.querySelector('[data-f="plpct"]');
+    var priceEl = row.querySelector('[data-f="price"]');
+    if (!q) {
+      priceEl.textContent = failed[h.code] ? "株価を取得できませんでした" : "株価を取得中…";
+      continue;
+    }
+    have++;
+    var value = q.price * h.shares, pl = value - cost;
+    totalValue += value;
+    if (!h.usd && (oldest === null || q.time < oldest)) oldest = q.time;
+    plEl.textContent = signedYen(pl);
+    setClass(plEl, "pl num", cls(Math.round(pl)));
+    pctEl.textContent = signedPct(pl / cost);
+    setClass(pctEl, "plpct num", cls(Math.round(pl)));
+    var day = (typeof q.prev === "number" && q.prev > 0) ? (q.price - q.prev) / q.prev : null;
+    priceEl.innerHTML =
+      '<span>株価 <b>' + pyen(q.price) + '</b>' + (q.usd ? '（$' + q.usd.toFixed(2) + '・1ドル' + q.fx.toFixed(1) + '円）' : '') + '</span>' +
+      (day === null ? '' : '<span>前日比 <b class="' + cls(day) + '">' + signedPct(day) + '</b></span>') +
+      '<span>' + hhmm(new Date(q.time * 1000)) + ' 時点' + (failed[h.code] ? '（更新失敗・前回の値）' : '') + '</span>';
+
+    row.querySelector('[data-f="vols"]').innerHTML =
+      '<span>出来高 <b>' + fmtVol(q.vol) + '</b></span>' +
+      '<span>売買代金 <b>' + fmtTurn(q.turn) + '</b></span>';
+
+    // 売りライン
+    var lo = Math.round(h.cost * (1 + SELL_DOWN)), hi0 = Math.round(h.cost * (1 + SELL_UP_FROM)), hi = Math.round(h.cost * (1 + SELL_UP));
+    var hitLo = q.price <= lo, hitHi = q.price >= hi0;
+    if (hitLo || hitHi) anyHit = true;
+    row.querySelector('[data-f="lines"]').innerHTML =
+      '<span>下の売りライン <b>' + yen(lo) + '</b>' + (hitLo ? '' : '（あと ' + yen(q.price - lo) + '）') + '</span>' +
+      '<span>上の売りライン <b>' + yen(hi0) + '〜' + yen(hi) + '</b>' + (hitHi ? '' : '（あと ' + yen(hi0 - q.price) + '）') + '</span>' +
+      (hitLo ? '<span class="badge">売りラインに到達</span>' : hitHi ? '<span class="badge">' + (q.price >= hi ? '+20%を超えた' : '売りゾーン（+15〜20%）の中') + '</span>' : '');
+    row.className = "row" + ((hitLo || hitHi) ? " hit" : "");
+  }
+
+  sortRows();
+  // 見えている最初の行は上の線を消す
+  var rowsEls = document.querySelectorAll("#rows .row"), seen = false;
+  for (var r = 0; r < rowsEls.length; r++) { rowsEls[r].classList.toggle("firstvis", !rowsEls[r].hidden && !seen); if (!rowsEls[r].hidden) seen = true; }
+  $("totalCost").textContent = yen(totalCost);
+  renderInfo(totalCost, have === scoped().length ? totalValue : null);
+  var plT = $("totalPl"), pctT = $("totalPct");
+  if (have === scoped().length) {
+    var pl = totalValue - totalCost;
+    plT.textContent = signedYen(pl);
+    setClass(plT, "big num", cls(Math.round(pl)));
+    pctT.textContent = signedPct(pl / totalCost);
+    setClass(pctT, "pct num", cls(Math.round(pl)));
+    $("totalValue").textContent = yen(totalValue);
+  } else {
+    plT.textContent = "—"; setClass(plT, "big num", "flat");
+    pctT.innerHTML = "&nbsp;"; $("totalValue").textContent = "—";
+  }
+
+  // お知らせ
+  var notice = $("notice"), msgs = [];
+  var anyFailed = false;
+  for (var k in failed) { if (failed[k]) anyFailed = true; }
+  if (anyHit) msgs.push("売りラインに届いた銘柄があります。この画面は15〜20分遅れなので、実際の株価は楽天証券で確認してください。");
+  if (anyFailed) msgs.push("一部の株価を取得できませんでした。次の更新でもう一度試します。");
+  if (oldest !== null && (Date.now() / 1000 - oldest) > 45 * 60) {
+    msgs.push("株価が " + hhmm(new Date(oldest * 1000)) + " から動いていません。昼休み（11:30〜12:30）か、取引時間外（15:30以降・土日祝）です。");
+  }
+  notice.textContent = msgs.join(" ");
+  notice.className = "notice" + (msgs.length ? " show" : "");
+
+  renderChart();
+}
+
+// ===== 折れ線グラフ（買ってからの合計損益） =====
+var SVGNS = "http://www.w3.org/2000/svg";
+var chartState = null;   // 直近に描いた点と座標
+
+function svgEl(name, attrs) {
+  var e = document.createElementNS(SVGNS, name);
+  for (var k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function mdhm(sec) {
+  var d = new Date(sec * 1000);
+  return (d.getMonth() + 1) + "/" + d.getDate() + " " + hhmm(d);
+}
+function axisYen(n) {
+  if (n === 0) return yen(0);
+  return signedYen(n);
+}
+function niceStep(range, target) {
+  var raw = range / target;
+  var p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+  var n = raw / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+}
+
+// 各時点の「合計の損益」を並べる。始点は買った時刻で損益0
+function buildSeries() {
+  var first = Math.floor(new Date(PURCHASED_AT).getTime() / 1000);
+  // 銘柄ごとの買った時刻（at がなければ最初の購入日時）。買う前の時間は損益0として数える
+  function boughtAt(h) { return h.at ? Math.floor(new Date(h.at).getTime() / 1000) : first; }
+  var HS = scoped();
+  if (!HS.length) return null;
+  // グラフの始まりは、表示している株の中で一番早く買った時刻
+  var purchase = Math.min.apply(null, HS.map(boughtAt));
+  var start = purchase, fromZero = true;
+  var totalCost = 0, i, j, h, q, set = {}, latest = 0;
+  for (i = 0; i < HS.length; i++) {
+    q = quotes[HS[i].code];
+    if (!q) return null;
+    if (q.time > latest) latest = q.time;
+  }
+  if (chartView === "today") {
+    // 買った日より後の日は、その日の朝から描く（始点は前日終値での損益）
+    var d0 = new Date(latest * 1000); d0.setHours(0, 0, 0, 0);
+    var dayStart = Math.floor(d0.getTime() / 1000);
+    if (dayStart > purchase) { start = dayStart; fromZero = false; }
+  }
+  var B = {};
+  for (i = 0; i < HS.length; i++) B[HS[i].code] = barsFor(HS[i].code, quotes[HS[i].code]);
+  for (i = 0; i < HS.length; i++) {
+    h = HS[i]; q = quotes[h.code];
+    totalCost += h.cost * h.shares;
+    for (j = 0; j < B[h.code].length; j++) { if (B[h.code][j].t > start) set[B[h.code][j].t] = 1; }
+    if (q.time > start) set[q.time] = 1;
+  }
+  var times = Object.keys(set).map(Number).sort(function (x, y) { return x - y; });
+  var pts = fromZero ? [{ t: start, pl: 0 }] : [], idx = {}, last = {};
+  for (i = 0; i < HS.length; i++) {
+    h = HS[i]; q = quotes[h.code];
+    idx[h.code] = 0;
+    last[h.code] = (!fromZero && typeof q.prev === "number" && boughtAt(h) <= start) ? q.prev : h.cost;
+  }
+  for (var n = 0; n < times.length; n++) {
+    var t = times[n], value = 0;
+    for (i = 0; i < HS.length; i++) {
+      h = HS[i]; q = quotes[h.code];
+      while (idx[h.code] < B[h.code].length && B[h.code][idx[h.code]].t <= t) {
+        if (B[h.code][idx[h.code]].t > start) last[h.code] = B[h.code][idx[h.code]].c;
+        idx[h.code]++;
+      }
+      if (q.time > start && t >= q.time) last[h.code] = q.price;
+      value += (t < boughtAt(h) ? h.cost : last[h.code]) * h.shares;
+    }
+    pts.push({ t: t, pl: value - totalCost });
+  }
+  return pts;
+}
+
+function renderChart() {
+  var svg = $("chart"), wrap = $("chartWrap"), empty = $("chartEmpty");
+  var pts = buildSeries();
+  if (!pts || pts.length < 2) {
+    wrap.style.display = "none"; empty.hidden = false;
+    $("chartRange").textContent = ""; $("chartTable").textContent = "";
+    $("chartMarks").hidden = true;
+    chartState = null;
+    return;
+  }
+  wrap.style.display = ""; empty.hidden = true;
+
+  // 最低の金額を線の下に書くぶん、下の余白を広げる
+  var extra = (MARK_STYLE === "tiles") ? 0 : 16;
+  var W = Math.max(280, Math.round(wrap.clientWidth || 600)), H = 220 + extra;
+  var m = { l: 64, r: 16, t: 24, b: 28 + extra };
+  var pw = W - m.l - m.r, ph = H - m.t - m.b, n = pts.length, i;
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.setAttribute("width", W); svg.setAttribute("height", H);
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+  // 縦軸の範囲（0を必ず含める）
+  var lo = 0, hi = 0;
+  for (i = 0; i < n; i++) { if (pts[i].pl < lo) lo = pts[i].pl; if (pts[i].pl > hi) hi = pts[i].pl; }
+  if (hi - lo < 200) { lo = Math.min(lo, -100); hi = Math.max(hi, 100); }
+  var step = niceStep(hi - lo, 4);
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  function X(k) { return m.l + (n === 1 ? 0 : (k / (n - 1)) * pw); }
+  function Y(v) { return m.t + (hi - v) / (hi - lo) * ph; }
+
+  // 目盛り線と縦軸ラベル
+  for (var v = lo; v <= hi + step / 2; v += step) {
+    var gy = Math.round(Y(v)) + 0.5, isZero = Math.abs(v) < step / 1000;
+    svg.appendChild(svgEl("line", { x1: m.l, x2: W - m.r, y1: gy, y2: gy, stroke: isZero ? "var(--sub)" : "var(--line)", "stroke-width": 1 }));
+    var tl = svgEl("text", { x: m.l - 8, y: gy + 4, "text-anchor": "end", "class": "tick" });
+    tl.textContent = axisYen(isZero ? 0 : v);
+    svg.appendChild(tl);
+  }
+
+  // 横軸ラベル（同じ日のうちは時刻、日をまたいだら日付）
+  var sameDay = dayKey(pts[0].t) === dayKey(pts[n - 1].t), labels = [];
+  if (sameDay) {
+    labels.push({ k: 0, s: hhmm(new Date(pts[0].t * 1000)), a: "start" });
+    if (n >= 6) labels.push({ k: Math.floor((n - 1) / 2), s: hhmm(new Date(pts[Math.floor((n - 1) / 2)].t * 1000)), a: "middle" });
+    labels.push({ k: n - 1, s: hhmm(new Date(pts[n - 1].t * 1000)), a: "end" });
+  } else {
+    var firsts = [0];
+    for (i = 1; i < n; i++) { if (dayKey(pts[i].t) !== dayKey(pts[i - 1].t)) firsts.push(i); }
+    var every = Math.ceil(firsts.length / Math.max(2, Math.floor(pw / 56)));
+    for (i = 0; i < firsts.length; i += every) {
+      var dd = new Date(pts[firsts[i]].t * 1000);
+      labels.push({ k: firsts[i], s: (dd.getMonth() + 1) + "/" + dd.getDate(), a: firsts[i] === 0 ? "start" : "middle" });
+    }
+  }
+  for (i = 0; i < labels.length; i++) {
+    var xl = svgEl("text", { x: X(labels[i].k), y: H - 8, "text-anchor": labels[i].a, "class": "tick" });
+    xl.textContent = labels[i].s;
+    svg.appendChild(xl);
+  }
+
+  // いちばん高い点と低い点（同じ値が続くときは最初の点）
+  var kMax = 0, kMin = 0;
+  for (i = 1; i < n; i++) { if (pts[i].pl > pts[kMax].pl) kMax = i; if (pts[i].pl < pts[kMin].pl) kMin = i; }
+  var hasMarks = pts[kMax].pl !== pts[kMin].pl;
+  var marks = [{ k: kMax, name: "最高", dy: -10 }, { k: kMin, name: "最低", dy: 18 }];
+  function markDot(k) {
+    svg.appendChild(svgEl("circle", { cx: X(k), cy: Y(pts[k].pl), r: 4, fill: "var(--card)", stroke: "var(--series)", "stroke-width": 2 }));
+  }
+  function markText(x, y, anchor, s) {
+    var t = svgEl("text", { x: x, y: y, "text-anchor": anchor, "class": "marklabel" });
+    t.textContent = s;
+    svg.appendChild(t);
+  }
+  if (hasMarks && MARK_STYLE === "lines") {
+    marks.forEach(function (a) {
+      var gy2 = Math.round(Y(pts[a.k].pl)) + 0.5;
+      svg.appendChild(svgEl("line", { x1: m.l, x2: W - m.r, y1: gy2, y2: gy2, stroke: "var(--ink)", "stroke-width": 1, "stroke-dasharray": "3 3", "stroke-opacity": 0.55 }));
+    });
+  }
+
+  // 面（0の線までの薄い塗り）と折れ線
+  var d = "", area = "";
+  for (i = 0; i < n; i++) { d += (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(pts[i].pl).toFixed(1); }
+  area = d + "L" + X(n - 1).toFixed(1) + " " + Y(0).toFixed(1) + "L" + X(0).toFixed(1) + " " + Y(0).toFixed(1) + "Z";
+  svg.appendChild(svgEl("path", { d: area, fill: "var(--series)", "fill-opacity": 0.1, stroke: "none" }));
+  svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: "var(--series)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+
+  // 最後の点と、その値
+  var ex = X(n - 1), ey = Y(pts[n - 1].pl);
+  var endTag = "", endBelow = (ey - 12 < m.t - 6);
+
+  // 最高・最低の印
+  if (hasMarks) {
+    marks.forEach(function (a) {
+      var x = X(a.k), y = Y(pts[a.k].pl), s = a.name + " " + signedYen(pts[a.k].pl);
+      if (a.k === n - 1) {            // いまが最高（最低）のときは、最後の点のラベルにまとめる
+        if (MARK_STYLE === "label") endTag = a.name + " ";
+        if (MARK_STYLE === "lines") markText(m.l + 4, y + (a.dy < 0 ? -5 : 13), "start", s);
+        return;
+      }
+      markDot(a.k);
+      if (MARK_STYLE === "label") {
+        var anchor = x < m.l + 70 ? "start" : (x > W - m.r - 70 ? "end" : "middle");
+        markText(x, y + a.dy, anchor, s);
+        // 最高の点が最後の点のすぐ近くなら、最後のラベルを点の下に逃がす
+        if (a.dy < 0 && ex - x < 150 && ey - y < 18) endBelow = true;
+      }
+      if (MARK_STYLE === "lines") markText(m.l + 4, y + (a.dy < 0 ? -5 : 13), "start", s);
+    });
+  }
+  var mk = $("chartMarks");
+  mk.hidden = !(hasMarks && MARK_STYLE === "tiles");
+  if (!mk.hidden) {
+    $("markHiV").textContent = signedYen(pts[kMax].pl); setClass($("markHiV"), "mv", cls(pts[kMax].pl));
+    $("markHiT").textContent = mdhm(pts[kMax].t);
+    $("markLoV").textContent = signedYen(pts[kMin].pl); setClass($("markLoV"), "mv", cls(pts[kMin].pl));
+    $("markLoT").textContent = mdhm(pts[kMin].t);
+  }
+
+  svg.appendChild(svgEl("circle", { cx: ex, cy: ey, r: 4.5, fill: "var(--series)", stroke: "var(--card)", "stroke-width": 2 }));
+  var el = svgEl("text", { x: ex, y: endBelow ? ey + 20 : ey - 12, "text-anchor": "end", "class": "endlabel" });
+  el.textContent = endTag + signedYen(pts[n - 1].pl);
+  svg.appendChild(el);
+
+  // なぞったときの縦線と点（最初は隠す）
+  var cross = svgEl("line", { x1: 0, x2: 0, y1: m.t, y2: H - m.b, stroke: "var(--sub)", "stroke-width": 1, visibility: "hidden" });
+  var dot = svgEl("circle", { cx: 0, cy: 0, r: 4.5, fill: "var(--series)", stroke: "var(--card)", "stroke-width": 2, visibility: "hidden" });
+  svg.appendChild(cross); svg.appendChild(dot);
+
+  $("chartRange").textContent = mdhm(pts[0].t) + " 〜 " + mdhm(pts[n - 1].t);
+
+  // 表（新しい順）
+  var tb = $("chartTable");
+  tb.textContent = "";
+  for (i = n - 1; i >= 0; i--) {
+    var tr = document.createElement("tr"), td1 = document.createElement("td"), td2 = document.createElement("td");
+    td1.textContent = mdhm(pts[i].t) + (i === 0 ? "（買った時点）" : "") + (hasMarks && i === kMax ? "（最高）" : "") + (hasMarks && i === kMin ? "（最低）" : "");
+    td2.textContent = signedYen(pts[i].pl);
+    tr.appendChild(td1); tr.appendChild(td2); tb.appendChild(tr);
+  }
+
+  chartState = { pts: pts, X: X, Y: Y, W: W, m: m, pw: pw, cross: cross, dot: dot, focus: null };
+}
+
+function showPoint(k) {
+  var s = chartState, tip = $("tip");
+  if (!s) return;
+  k = Math.max(0, Math.min(s.pts.length - 1, k));
+  s.focus = k;
+  var x = s.X(k), y = s.Y(s.pts[k].pl);
+  s.cross.setAttribute("x1", x); s.cross.setAttribute("x2", x); s.cross.setAttribute("visibility", "visible");
+  s.dot.setAttribute("cx", x); s.dot.setAttribute("cy", y); s.dot.setAttribute("visibility", "visible");
+  $("tipValue").textContent = signedYen(s.pts[k].pl);
+  $("tipTime").textContent = mdhm(s.pts[k].t) + (k === 0 ? "（買った時点）" : "");
+  tip.hidden = false;
+  var half = tip.offsetWidth / 2 || 50;
+  tip.style.left = Math.max(half, Math.min(s.W - half, x)) + "px";
+  tip.style.top = Math.max(0, y - 58) + "px";
+}
+function hidePoint() {
+  var s = chartState;
+  $("tip").hidden = true;
+  if (!s) return;
+  s.focus = null;
+  s.cross.setAttribute("visibility", "hidden"); s.dot.setAttribute("visibility", "hidden");
+}
+function pointFromEvent(ev) {
+  var s = chartState;
+  if (!s) return;
+  var r = $("chart").getBoundingClientRect();
+  var px = (ev.clientX - r.left) * (s.W / (r.width || s.W));
+  showPoint(Math.round((px - s.m.l) / s.pw * (s.pts.length - 1)));
+}
+function setupChartEvents() {
+  var svg = $("chart");
+  svg.addEventListener("pointermove", pointFromEvent);
+  svg.addEventListener("pointerdown", pointFromEvent);
+  svg.addEventListener("pointerleave", hidePoint);
+  svg.addEventListener("focus", function () { if (chartState) showPoint(chartState.pts.length - 1); });
+  svg.addEventListener("blur", hidePoint);
+  svg.addEventListener("keydown", function (ev) {
+    if (!chartState) return;
+    var k = chartState.focus === null ? chartState.pts.length - 1 : chartState.focus;
+    if (ev.key === "ArrowLeft") { showPoint(k - 1); ev.preventDefault(); }
+    if (ev.key === "ArrowRight") { showPoint(k + 1); ev.preventDefault(); }
+  });
+  // 期間の切り替え（切り替えたら、その細かさのデータを取り直す）
+  function setView(v) {
+    if (chartView === v) return;
+    chartView = v;
+    $("viewToday").setAttribute("aria-pressed", v === "today" ? "true" : "false");
+    $("viewAll").setAttribute("aria-pressed", v === "all" ? "true" : "false");
+    hidePoint();
+    if (busy) { refreshAgain = true; } else { refresh(); }
+  }
+  $("viewToday").addEventListener("click", function () { setView("today"); });
+  $("viewAll").addEventListener("click", function () { setView("all"); });
+
+  // 画面の幅が変わったら描き直す
+  var resizeTimer = null;
+  function onResize() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      var w = Math.max(280, Math.round($("chartWrap").clientWidth || 600));
+      if (chartState && chartState.W === w) return;
+      hidePoint(); renderChart();
+    }, 120);
+  }
+  window.addEventListener("resize", onResize);
+  if (window.ResizeObserver) { new ResizeObserver(onResize).observe($("chartWrap")); }
+}
+
+function renderStatus() {
+  var t = lastFetch ? ("最終取得 " + hhmm(lastFetch)) : "読み込み中…";
+  $("statusText").textContent = busy ? "取得中…" : (t + "・次の更新まで " + countdown + " 秒");
+  $("reload").disabled = busy;
+}
+
+async function refresh() {
+  if (busy) return;
+  busy = true; renderStatus();
+  for (var i = 0; i < HOLDINGS.length; i++) {
+    var code = HOLDINGS[i].code;
+    try {
+      var cp = chartParams();
+      // 開いた最初の1回だけ、過去5日分の1分データもまとめて取って記録の穴を埋める
+      var ov = (!logState.firstDone && cp.today) ? { q: "interval=1m&range=5d", step: 60, today: true } : null;
+      if (i === 0) await refreshFx();
+      quotes[code] = await getQuote(HOLDINGS[i], ov);
+      recordQuote(code, quotes[code], (ov || cp).step);
+      failed[code] = false;
+    } catch (e) {
+      failed[code] = true;
+    }
+    render();
+  }
+  lastFetch = new Date();
+  countdown = REFRESH_SEC;
+  logState.firstDone = true;
+  saveLog(); renderLog();
+  busy = false; renderStatus();
+  if (!logState.dailyDone) { logState.dailyDone = true; backfillDaily(); }
+  if (refreshAgain) { refreshAgain = false; refresh(); }
+}
+
+
+// ===== 記録（このパソコンのChromeの中に保存。ページを閉じても残る） =====
+var LOG_STYLE = "card";   // 記録の見せ方： "mini"＝更新の欄の下に1行 / "card"＝損益の下に日ごとの表 / "tab"＝「記録」タブ
+var LOG_KEY = "kabuSonekiLog.v1";
+var LOG_MINUTE_DAYS = 35;  // 1分ごとの記録を残す日数（日ごとの終値はずっと残す）
+var logState = { ok: true, firstDone: false, dailyDone: false };
+var store = (function () {
+  try { var s = JSON.parse(localStorage.getItem(LOG_KEY)); if (s && s.m && s.d) return s; } catch (e) {}
+  return { v: 1, m: {}, d: {} };
+})();
+function saveLog() {
+  var cut = Math.floor(Date.now() / 1000) - LOG_MINUTE_DAYS * 86400;
+  for (var c in store.m) for (var t in store.m[c]) if (+t < cut) delete store.m[c][t];
+  try { localStorage.setItem(LOG_KEY, JSON.stringify(store)); logState.ok = true; } catch (e) { logState.ok = false; }
+}
+function recordQuote(code, q, step) {
+  if (!q) return;
+  var m = store.m[code] || (store.m[code] = {}), d = store.d[code] || (store.d[code] = {});
+  function day(t, c) { var k = dayKey(t), o = d[k]; if (!o || o[0] <= t) d[k] = [t, c]; }
+  for (var i = 0; i < q.bars.length; i++) {
+    if (step === 60) m[q.bars[i].t] = q.bars[i].c;
+    day(q.bars[i].t, q.bars[i].c);
+  }
+  if (typeof q.price === "number") { day(q.time, q.price); if (step === 60) m[q.time] = q.price; }
+}
+// 日ごとの終値を3か月分さかのぼって埋める（開いた最初の1回だけ）
+async function backfillDaily() {
+  for (var i = 0; i < HOLDINGS.length; i++) {
+    try {
+      var q = await getQuote(HOLDINGS[i], { q: "interval=1d&range=3mo", step: 23400 });
+      recordQuote(HOLDINGS[i].code, q, 23400);
+    } catch (e) {}
+  }
+  saveLog(); renderLog();
+}
+// 「買ってから」のグラフは、記録してある1分ごとのデータも重ねて細かく描く
+function barsFor(code, q) {
+  if (chartView !== "all" || !store.m[code]) return q.bars;
+  var map = {}, i, t;
+  for (i = 0; i < q.bars.length; i++) map[q.bars[i].t] = q.bars[i].c;
+  for (t in store.m[code]) map[t] = store.m[code][t];
+  return Object.keys(map).map(Number).sort(function (x, y) { return x - y; }).map(function (t2) { return { t: t2, c: map[t2] }; });
+}
+function boughtSec(h) { return Math.floor(new Date(h.at || PURCHASED_AT).getTime() / 1000); }
+function dailyRows() {
+  var HS = scoped();
+  var keys = {}, i, k;
+  for (i = 0; i < HS.length; i++) { var dd = store.d[HS[i].code]; if (dd) for (k in dd) keys[k] = 1; }
+  var first = dayKey(Math.floor(new Date(PURCHASED_AT).getTime() / 1000));
+  var days = Object.keys(keys).map(Number).filter(function (x) { return x >= first; }).sort(function (x, y) { return x - y; });
+  var rows = [], prevPl = null, lastC = {};
+  days.forEach(function (day) {
+    var value = 0, cost = 0, n = 0;
+    HS.forEach(function (h) {
+      if (dayKey(boughtSec(h)) > day) return;          // まだ買っていない日
+      var o = store.d[h.code] && store.d[h.code][day];
+      if (o) lastC[h.code] = o[1];
+      var c = lastC[h.code];
+      if (typeof c !== "number") return;
+      value += c * h.shares; cost += h.cost * h.shares; n++;
+    });
+    if (!n) return;
+    var pl = value - cost;
+    rows.push({ k: day, pl: pl, chg: prevPl === null ? pl : pl - prevPl });
+    prevPl = pl;
+  });
+  return rows;
+}
+function dayLabel(k) {
+  var y = Math.floor(k / 10000), m = Math.floor(k / 100) % 100, d = k % 100;
+  var w = "日月火水木金土".charAt(new Date(y, m - 1, d).getDay());
+  return m + "/" + d + "（" + w + "）";
+}
+function logMsg(s) {
+  var els = document.querySelectorAll(".logmsg");
+  for (var i = 0; i < els.length; i++) els[i].textContent = s;
+  clearTimeout(logMsg.t); logMsg.t = setTimeout(function () { for (var j = 0; j < els.length; j++) els[j].textContent = ""; }, 4000);
+}
+function renderLogBars(rows) {
+  var svg = $("logBars");
+  if (LOG_STYLE !== "tab" || rows.length < 1) { svg.setAttribute("hidden", ""); return; }
+  svg.removeAttribute("hidden");
+  var W = Math.max(280, Math.round(svg.parentNode.clientWidth || 600)), H = 150, ml = 56, mr = 8, mt = 10, mb = 22;
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("width", W); svg.setAttribute("height", H);
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  var show = rows.slice(-30), mx = 1;
+  show.forEach(function (r) { mx = Math.max(mx, Math.abs(r.chg)); });
+  var step = niceStep(mx, 2), top = Math.ceil(mx / step) * step;
+  function Y(v) { return mt + (top - v) / (2 * top) * (H - mt - mb); }
+  [top, 0, -top].forEach(function (v) {
+    var y = Math.round(Y(v)) + 0.5;
+    svg.appendChild(svgEl("line", { x1: ml, x2: W - mr, y1: y, y2: y, stroke: "var(--line)", "stroke-width": 1 }));
+    var t = svgEl("text", { x: ml - 6, y: y + 3, "text-anchor": "end" }); t.textContent = v === 0 ? "¥0" : signedYen(v); svg.appendChild(t);
+  });
+  var slot = (W - ml - mr) / show.length, bw = Math.max(4, Math.min(28, slot - 4));
+  show.forEach(function (r, i) {
+    var x = ml + slot * i + (slot - bw) / 2, y0 = Y(0), y1 = Y(r.chg);
+    var rect = svgEl("rect", { x: x, y: Math.min(y0, y1), width: bw, height: Math.max(1, Math.abs(y1 - y0)), rx: 2, fill: r.chg >= 0 ? "var(--up)" : "var(--down)" });
+    var tt = svgEl("title", {}); tt.textContent = dayLabel(r.k) + " " + signedYen(r.chg); rect.appendChild(tt);
+    svg.appendChild(rect);
+  });
+  [0, show.length - 1].forEach(function (i, n) {
+    if (n === 1 && show.length < 2) return;
+    var t = svgEl("text", { x: ml + slot * i + slot / 2, y: H - 6, "text-anchor": n === 0 ? "start" : "end" });
+    t.textContent = dayLabel(show[i].k).replace(/（.）/, ""); svg.appendChild(t);
+  });
+}
+function renderLog() {
+  var rows = dailyRows(), mins = 0, c;
+  for (c in store.m) mins = Math.max(mins, Object.keys(store.m[c]).length);
+  var today = dayKey(Date.now() / 1000), now = new Date(), open = now.getHours() * 60 + now.getMinutes() < 15 * 60 + 30;
+  // 1行（mini）
+  var line = $("logLine");
+  line.hidden = LOG_STYLE !== "mini";
+  $("logLineText").innerHTML = logState.ok
+    ? "記録 <b>" + rows.length + "日分</b>・このパソコンのChromeに保存中"
+    : "記録を保存できませんでした（Chromeの保存容量がいっぱいの可能性）";
+  // 表（card / tab）
+  var card = $("logCard");
+  card.hidden = LOG_STYLE === "mini";
+  $("logCount").textContent = logState.ok ? rows.length + "日分・1分ごとのデータ " + mins.toLocaleString("ja-JP") + "件" : "保存できませんでした";
+  var wrap = $("logTableWrap");
+  if (!rows.length) { wrap.innerHTML = '<p class="logempty">記録がたまると、ここに1日1行ずつ並びます。</p>'; renderLogBars(rows); return; }
+  var html = '<table class="logtable num"><thead><tr><th>日付</th><th>その日の終わりの損益</th><th>その日の増減</th></tr></thead><tbody>';
+  for (var i = rows.length - 1; i >= 0; i--) {
+    var r = rows[i], live = r.k === today && open;
+    html += "<tr><td>" + dayLabel(r.k) + (live ? '<span class="dsub">途中</span>' : "") + "</td>" +
+      '<td class="' + cls(r.pl) + '">' + signedYen(r.pl) + "</td>" +
+      '<td class="' + cls(r.chg) + '">' + signedYen(r.chg) + "</td></tr>";
+  }
+  wrap.innerHTML = html + "</tbody></table>";
+  renderLogBars(rows);
+}
+function exportLog() {
+  try {
+    var out = JSON.parse(JSON.stringify(store)); out.todo = todos;
+    var blob = new Blob([JSON.stringify(out)], { type: "application/json" });
+    var a = document.createElement("a"), d = new Date();
+    a.href = URL.createObjectURL(blob);
+    a.download = "kabu-soneki-kiroku-" + d.getFullYear() + ("0" + (d.getMonth() + 1)).slice(-2) + ("0" + d.getDate()).slice(-2) + ".json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+    logMsg("バックアップを書き出しました（ダウンロードフォルダ）");
+  } catch (e) { logMsg("書き出せませんでした"); }
+}
+function importLog(file) {
+  file.text().then(function (txt) {
+    var s = JSON.parse(txt), c, t, k;
+    if (!s || !s.m || !s.d) throw new Error("bad");
+    for (c in s.m) { var m = store.m[c] || (store.m[c] = {}); for (t in s.m[c]) m[t] = s.m[c][t]; }
+    for (c in s.d) { var d = store.d[c] || (store.d[c] = {}); for (k in s.d[c]) { var o = d[k], n = s.d[c][k]; if (!o || o[0] <= n[0]) d[k] = n; } }
+    if (Array.isArray(s.todo)) {
+      var have = {}; todos.forEach(function (t) { have[t.id] = 1; });
+      s.todo.forEach(function (t) { if (t && t.id && !have[t.id]) todos.push(t); });
+      saveTodos(); renderTodos();
+    }
+    saveLog(); renderLog(); renderChart();
+    logMsg("バックアップを読み込みました");
+  }).catch(function () { logMsg("このファイルは読み込めませんでした"); });
+}
+function setupLog() {
+  var i, ex = document.querySelectorAll(".log-export"), im = document.querySelectorAll(".log-import");
+  for (i = 0; i < ex.length; i++) ex[i].addEventListener("click", exportLog);
+  for (i = 0; i < im.length; i++) im[i].addEventListener("click", function () { $("logFile").click(); });
+  $("logFile").addEventListener("change", function () { if (this.files[0]) importLog(this.files[0]); this.value = ""; });
+  if (LOG_STYLE === "tab") $("logTabBody").appendChild($("logCard"));
+  window.addEventListener("resize", function () { if (LOG_STYLE === "tab") renderLogBars(dailyRows()); });
+  renderLog();
+}
+
+// ===== 投資額と、株を始めて何日目か =====
+function jstDayNum(ms) { return Math.floor((ms + 9 * 3600000) / 86400000); }
+function dayInfo() {
+  var startMs = new Date(PURCHASED_AT).getTime();
+  var n = jstDayNum(Date.now()) - jstDayNum(startMs) + 1;
+  var first = dayKey(Math.floor(startMs / 1000)), keys = {};
+  if (typeof store !== "undefined") {
+    for (var i = 0; i < HOLDINGS.length; i++) { var d = store.d[HOLDINGS[i].code]; if (d) for (var k in d) if (+k >= first) keys[k] = 1; }
+  }
+  var trade = Object.keys(keys).length;
+  return { n: n, trade: trade };
+}
+function renderInfo(cost, value) {
+  var di = dayInfo(), day = di.n + "日目", tr = di.trade ? "取引日 " + di.trade + "日目" : "";
+  $("costLabel").textContent = INFO_STYLE === "sub" || INFO_STYLE === "chips" ? "投資額" : "買った金額";
+  $("daySpan").hidden = INFO_STYLE !== "sub";
+  $("dayText").textContent = day + (tr ? "（" + tr + "）" : "");
+  $("infoBar").hidden = INFO_STYLE !== "chips";
+  $("chipCost").textContent = yen(cost);
+  // 1日あたりの損益 ＝ 合計の損益 ÷ 株を始めてからの日数
+  var per = value === null ? null : (value - cost) / di.n;
+  var perTxt = per === null ? "—" : signedYen(per), perCls = per === null ? "flat" : cls(Math.round(per));
+  $("chipPerDay").hidden = PER_DAY_STYLE !== "chip";
+  $("perDayChip").textContent = perTxt; $("perDayChip").className = perCls;
+  $("perDayUnder").hidden = PER_DAY_STYLE !== "under";
+  $("perDayUnderVal").textContent = perTxt; $("perDayUnderVal").className = perCls;
+  $("chipDay").textContent = day + (tr ? "・" + tr : "") + (PER_DAY_STYLE === "inday" && per !== null ? "（1日あたり " + perTxt + "）" : "");
+  $("tiles").hidden = INFO_STYLE !== "tiles";
+  $("totalSub").hidden = INFO_STYLE === "tiles" || INFO_STYLE === "chips";   // B案では評価額の行は出さない
+  $("tileCost").textContent = yen(cost);
+  $("tileValue").textContent = value === null ? "—" : yen(value);
+  $("tileValueSub").textContent = value === null ? "" : "損益 " + signedYen(value - cost);
+  $("tileDay").textContent = day;
+  $("tileDaySub").textContent = tr || "11/20から";
+}
+
+// ===== 東証の取引時間と、次の区切りまでの残り時間 =====
+// 東証の休み（土日以外）。年末年始は12/31〜1/3
+var TSE_HOLIDAY_NAMES = {
+  "2026-11-23": "勤労感謝の日", "2026-12-31": "年末年始", "2027-01-01": "元日",
+  "2027-01-11": "成人の日", "2027-02-11": "建国記念の日", "2027-02-23": "天皇誕生日", "2027-03-22": "春分の日の振替休日"
+};
+var TSE_HOLIDAYS = Object.keys(TSE_HOLIDAY_NAMES);
+function jstParts(ms) {
+  var d = new Date(ms + 9 * 3600000);
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), w: d.getUTCDay(), min: d.getUTCHours() * 60 + d.getUTCMinutes(), sec: d.getUTCSeconds() };
+}
+function isTradingDay(ms) {
+  var p = jstParts(ms);
+  if (p.w === 0 || p.w === 6) return false;
+  var key = p.y + "-" + ("0" + p.m).slice(-2) + "-" + ("0" + p.d).slice(-2);
+  return TSE_HOLIDAYS.indexOf(key) < 0;
+}
+// その日（日本時間）の hh:mm の時刻（ミリ秒）
+function jstAt(ms, minutes) {
+  var p = jstParts(ms);
+  return Date.UTC(p.y, p.m - 1, p.d, 0, minutes) - 9 * 3600000;
+}
+function nextOpen(ms) {
+  var t = ms;
+  for (var i = 0; i < 10; i++) {
+    var open = jstAt(t, 9 * 60);
+    if (isTradingDay(t) && open > ms) return open;
+    t += 86400000;
+  }
+  return null;
+}
+function sessionInfo(now) {
+  var p = jstParts(now), m = p.min + p.sec / 60;
+  if (isTradingDay(now) && m < 15 * 60 + 30) {
+    if (m < 9 * 60) return { label: "前場の開始（9:00）まで", end: jstAt(now, 540), start: jstAt(now, 0), sub: "寄付取引の注文は8:45まで" };
+    if (m < 11 * 60 + 30) return { label: "前場の終わり（11:30）まで", end: jstAt(now, 690), start: jstAt(now, 540), sub: "前場 9:00〜11:30・後場 12:30〜15:30" };
+    if (m < 12 * 60 + 30) return { label: "後場の開始（12:30）まで", end: jstAt(now, 750), start: jstAt(now, 690), sub: "いまは昼休み" };
+    if (m < 15 * 60 + 25) return { label: "かぶミニの締め切り（15:25）まで", end: jstAt(now, 925), start: jstAt(now, 750), sub: "取引所は15:30まで。かぶミニのリアルタイム取引は15:25まで" };
+    return { label: "大引け（15:30）まで", end: jstAt(now, 930), start: jstAt(now, 925), sub: "かぶミニのリアルタイム取引は締め切り済み" };
+  }
+  var nx = nextOpen(now);
+  if (!nx) return null;
+  var np = jstParts(nx), wd = "日月火水木金土".charAt(np.w);
+  return { label: "次の取引開始まで", end: nx, start: null, sub: "次は " + np.m + "/" + np.d + "（" + wd + "）9:00。寄付取引の注文は前の営業日17:00〜当日8:45" };
+}
+// 取引日の次の日から休みが続くとき、そのお知らせを作る
+function holidayNotice(now) {
+  if (!isTradingDay(now)) return null;
+  var p = jstParts(now);
+  var t = now + 86400000, n = 0, wk = 0, names = [], hasWeekday = false;
+  while (!isTradingDay(t) && n < 10) {
+    var q = jstParts(t), key = q.y + "-" + ("0" + q.m).slice(-2) + "-" + ("0" + q.d).slice(-2);
+    if (q.w === 0 || q.w === 6) wk++;
+    else { hasWeekday = true; var nm = TSE_HOLIDAY_NAMES[key] || "休場日"; if (names.indexOf(nm) < 0) names.push(nm); }
+    n++; t += 86400000;
+  }
+  if (!n) return null;
+  var nx = nextOpen(now), np = jstParts(nx), wd = "日月火水木金土".charAt(np.w);
+  var what = names.length && wk ? "土日＋" + names.join("・") : names.length ? names.join("・") : "土日";
+  var head = !names.length ? "明日から土日でお休み" : n === 1 ? "明日は" + what + "でお休み" : "明日から" + n + "連休（" + what + "）";
+  var badge = !names.length ? "明日から土日" : n === 1 ? "明日休み" : "明日から" + n + "連休";
+  var sub = "次の取引は " + np.m + "/" + np.d + "（" + wd + "）9:00" + (jstParts(now).min < 15 * 60 + 25 ? "。今日のかぶミニのリアルタイム取引は15:25まで" : "");
+  if (hasWeekday) sub += "。休みの間も米国市場は開いている日があります";
+  return { head: head, badge: badge, sub: sub, long: n >= 3 };
+}
+// ===== 米国市場（NYSE・NASDAQ）の取引時間 =====
+// 休場日と短縮取引（現地13:00まで）。現地の日付
+var US_HOLIDAY_NAMES = {
+  "2026-11-26": "感謝祭", "2026-12-25": "クリスマス", "2027-01-01": "元日",
+  "2027-01-18": "キング牧師記念日", "2027-02-15": "大統領の日", "2027-03-26": "聖金曜日"
+};
+var US_EARLY_CLOSE = { "2026-11-27": "感謝祭の翌日", "2026-12-24": "クリスマスイブ" };
+// 夏時間：2027年は3/14〜11/7（日本時間で1時間早くなる）
+function usOffsetH(ms) {
+  var start = Date.UTC(2027, 2, 14, 7), end = Date.UTC(2027, 10, 7, 6);
+  return ms >= start && ms < end ? -4 : -5;
+}
+function etParts(ms) {
+  var off = usOffsetH(ms), d = new Date(ms + off * 3600000);
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), w: d.getUTCDay(), min: d.getUTCHours() * 60 + d.getUTCMinutes(), sec: d.getUTCSeconds(), off: off };
+}
+function etKey(p) { return p.y + "-" + ("0" + p.m).slice(-2) + "-" + ("0" + p.d).slice(-2); }
+function usTradingDay(ms) { var p = etParts(ms); return p.w !== 0 && p.w !== 6 && !US_HOLIDAY_NAMES[etKey(p)]; }
+// 現地の日付の hh:mm（ミリ秒）
+function etAt(ms, minutes) { var p = etParts(ms); return Date.UTC(p.y, p.m - 1, p.d, 0, minutes) - p.off * 3600000; }
+function usClose(ms) { return US_EARLY_CLOSE[etKey(etParts(ms))] ? 13 * 60 : 16 * 60; }
+function jstHM(ms) { var p = jstParts(ms); return Math.floor(p.min / 60) + ":" + ("0" + p.min % 60).slice(-2); }
+function jstMD(ms) { var p = jstParts(ms); return p.m + "/" + p.d + "（" + "日月火水木金土".charAt(p.w) + "）"; }
+function usNextOpen(ms) {
+  var t = ms;
+  for (var i = 0; i < 10; i++) {
+    var op = etAt(t, 570);
+    if (usTradingDay(t) && op > ms) return op;
+    t += 86400000;
+  }
+  return null;
+}
+function usSessionInfo(now) {
+  var p = etParts(now), m = p.min + p.sec / 60, winter = p.off === -5;
+  var hours = "通常取引は日本時間 " + (winter ? "23:30〜翌6:00（冬時間）" : "22:30〜翌5:00（夏時間）");
+  if (usTradingDay(now)) {
+    var cl = usClose(now), op = etAt(now, 570), clMs = etAt(now, cl);
+    if (m < 4 * 60) return { label: "米国市場の開始（" + jstHM(op) + "）まで", end: op, start: null, sub: "プレマーケット（時間外取引）は" + jstHM(etAt(now, 240)) + "から。" + hours, phase: "before" };
+    if (m < 570) return { label: "米国市場の開始（" + jstHM(op) + "）まで", end: op, start: etAt(now, 240), sub: "いまはプレマーケット（時間外取引）。楽天証券の注文は" + jstHM(op) + "から約定します", phase: "pre" };
+    if (m < cl) return { label: "米国市場の終わり（" + jstHM(clMs) + "）まで", end: clMs, start: op, sub: cl < 960 ? "今日は短縮取引で、いつもより3時間早く終わります" : hours, phase: "reg" };
+  }
+  var nx = usNextOpen(now);
+  if (!nx) return null;
+  var early = usClose(nx) < 960;
+  return { label: "米国市場の次の開始まで", end: nx, start: null,
+    sub: "次は " + jstMD(nx) + jstHM(nx) + "（日本時間）" + (early ? "。この日は短縮取引で " + jstHM(etAt(nx, 780)) + " まで" : "") + "。" + hours,
+    phase: usTradingDay(now) && m < 20 * 60 ? "after" : "closed" };
+}
+// 近いうちの米国の休場・短縮取引のお知らせ（今の取引と、その次の取引まで）
+function usHolidayNotice(now) {
+  var cur = etParts(now), names = [], keys = {}, t;
+  var sess = usTradingDay(now) && cur.min < usClose(now) ? etAt(now, 570) : usNextOpen(now);   // 今やっている／次にある取引
+  if (!sess) return null;
+  var after = usNextOpen(etAt(sess, usClose(sess)) + 60000);                                       // その次の取引
+  if (!after) return null;
+  for (t = now; t < after; t += 3600000) {
+    var q = etParts(t), k = etKey(q);
+    if (!keys[k] && US_HOLIDAY_NAMES[k] && q.w !== 0 && q.w !== 6) { keys[k] = 1; names.push({ n: US_HOLIDAY_NAMES[k], ms: etAt(t, 570) }); }
+  }
+  var early = US_EARLY_CLOSE[etKey(etParts(sess))];
+  if (!names.length && !early) return null;
+  var today = jstParts(now);
+  function night(ms) {
+    var q = jstParts(ms), dd = Math.round((Date.UTC(q.y, q.m - 1, q.d) - Date.UTC(today.y, today.m - 1, today.d)) / 86400000);
+    return dd === 0 ? "今夜（" + q.m + "/" + q.d + "）" : dd === 1 ? "明日の夜（" + q.m + "/" + q.d + "）" : jstMD(ms) + "の夜";
+  }
+  var parts = [];
+  if (early && sess < (names[0] ? names[0].ms : Infinity)) parts.push((sess <= now ? "いまの取引" : night(sess)) + "は短縮取引（" + early + "）");
+  names.forEach(function (h) { parts.push(night(h.ms) + "は" + h.n + "で米国市場はお休み"); });
+  if (early && names[0] && sess > names[0].ms) parts.push(night(sess) + "は短縮取引（" + early + "）");
+  var sub;
+  if (names.length) {
+    var nx = usNextOpen(names[names.length - 1].ms + 60000), ec = US_EARLY_CLOSE[etKey(etParts(nx))];
+    sub = "お休みのあとの取引は " + jstMD(nx) + jstHM(nx) + "〜翌" + jstHM(etAt(nx, ec ? 780 : 960)) + (ec ? "（短縮）" : "");
+  } else {
+    sub = "いつもより3時間早く、日本時間の翌" + jstHM(etAt(sess, 780)) + "に終わります";
+  }
+  return { head: parts.join("。"), sub: sub, badge: names.length ? "米国休み" : "短縮取引" };
+}
+function fmtLeft(ms) {
+  var s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), mi = Math.floor(s % 3600 / 60), se = s % 60;
+  if (d > 0) return d + "日" + h + "時間" + mi + "分";
+  return (h > 0 ? h + "時間" : "") + ("0" + mi).slice(-2) + "分" + ("0" + se).slice(-2) + "秒";
+}
+function renderSession() {
+  var now = Date.now(), us = market === "us" && SESSION_STYLE === "card";
+  var jp = sessionInfo(now), si = us ? usSessionInfo(now) : jp;
+  $("sessionCard").hidden = SESSION_STYLE !== "card" || !si;
+  $("chipSession").hidden = SESSION_STYLE !== "chip" || !si;
+  $("sessTitle").hidden = SESSION_STYLE !== "title" || !si;
+  if (!si) return;
+  var left = fmtLeft(si.end - now);
+  $("sLabel").textContent = si.label; $("sTime").textContent = "あと " + left; $("sSub").textContent = si.sub;
+  $("sBar").style.width = si.start === null ? "0%" : Math.min(100, Math.max(0, (now - si.start) / (si.end - si.start) * 100)).toFixed(1) + "%";
+  $("chipSessionLabel").textContent = si.label.replace("まで", "まで ");
+  $("chipSessionTime").textContent = left;
+  $("sessTitle").innerHTML = si.label + " <b>" + left + "</b>";
+  // 外国株のときの追加表示
+  $("sMini").hidden = !(us && US_SESSION_STYLE === "both" && jp);
+  if (us && US_SESSION_STYLE === "both" && jp) $("sMini").innerHTML = "<span>日本株：" + jp.label + "</span><b>あと " + fmtLeft(jp.end - now) + "</b>";
+  var tl = us && US_SESSION_STYLE === "timeline";
+  $("usLine").hidden = !tl;
+  document.querySelector("#sessionCard .s-bar").hidden = tl;
+  if (tl) {
+    // 日本時間の夕方（プレ開始）から朝（アフター終わり）までの帯。今がどこかを縦線で示す
+    var ep = etParts(now), base = ep.min >= 4 * 60 ? etAt(now, 240) : etAt(now - 86400000, 240);
+    var pos = (now - base) / (16 * 3600000);
+    $("ulNow").style.left = (Math.max(0, Math.min(1, pos)) * 100).toFixed(2) + "%";
+    $("ulNow").style.display = pos >= 0 && pos <= 1 ? "block" : "none";
+    $("ulL0").textContent = jstHM(base); $("ulL1").textContent = jstHM(base + 5.5 * 3600000);
+    $("ulL2").textContent = jstHM(base + 12 * 3600000); $("ulL3").textContent = jstHM(base + 16 * 3600000);
+    $("ulL1").style.left = (5.5 / 16 * 100) + "%"; $("ulL2").style.left = (12 / 16 * 100) + "%"; $("ulL3").style.left = "100%";
+  }
+  // 休みの前の日のお知らせ
+  var hn = us ? usHolidayNotice(now) : holidayNotice(now);
+  $("hNoticeLine").hidden = !(hn && HOLIDAY_STYLE === "line" && SESSION_STYLE === "card");
+  $("hNoticeBanner").hidden = !(hn && HOLIDAY_STYLE === "banner");
+  $("hBadge").hidden = !(hn && HOLIDAY_STYLE === "badge" && SESSION_STYLE === "card");
+  if (hn) {
+    $("hNoticeLine").innerHTML = "<b>" + hn.head + "</b><br>" + hn.sub;
+    $("hbMain").innerHTML = "<b>" + hn.head + "</b>";
+    $("hbSub").textContent = hn.sub;
+    $("hBadge").textContent = hn.badge;
+    if (HOLIDAY_STYLE === "badge") $("sSub").textContent = hn.head + "。" + hn.sub;
+  }
+}
+
+buildRows();
+renderSortUI();
+setupTodos();
+setupMarket();
+renderSession();
+setInterval(renderSession, 1000);
+setupLog();
+setupChartEvents();
+render();
+refresh();
+setInterval(function () {
+  if (busy) return;
+  countdown--;
+  if (countdown <= 0) { refresh(); } else { renderStatus(); }
+}, 1000);
+$("reload").addEventListener("click", refresh);
+
+// ===== 決算カレンダー =====
+(function () {
+  var KIND = {
+    q1: { label: "第1四半期", cls: "" },
+    q2: { label: "中間決算", cls: "half" },
+    q3: { label: "第3四半期", cls: "" },
+    fy: { label: "本決算", cls: "full" }
+  };
+
+  // cap は時価総額（億円、11/20時点）。big は1,000億円以上。
+  var DAYS = [
+    { date: "2026-11-25", items: [
+      { name: "プラネット", code: "2391", kind: "q1", cap: 77,
+        what: "洗剤や化粧品のメーカーと問屋の間で、注文や請求のデータをやり取りする仕組みを運営する会社。",
+        goods: "一般向けの商品はありません。ドラッグストアに並ぶ日用品の、裏側の受発注を支えています。" }
+    ]},
+    { date: "2026-11-26", items: [
+      { name: "ダイドーグループHD", code: "2590", kind: "q3", cap: 1009,
+        what: "自動販売機を主な売り場にしている飲料メーカー。国内の飲料は売上の約9割が自販機です。",
+        goods: "缶コーヒー「ダイドーブレンド」、フルーツゼリー「たらみ」" },
+      { name: "タカショー", code: "7590", kind: "q3", cap: 68,
+        what: "庭まわりの用品（ガーデニング・エクステリア）を企画して作り、売っている会社。",
+        goods: "ホームセンターで見かける竹垣風のフェンス、庭用ライト、ガーデン家具" }
+    ]},
+    { date: "2026-11-30", items: [
+      { name: "トリケミカル研究所", code: "4369", kind: "q3", cap: 836, chip: "半導体関連",
+        what: "半導体を作る工程で使う、純度の高い化学薬品のメーカー。お客さんは半導体メーカーです。",
+        goods: "一般向けの商品はありません。スマホやパソコンの中の半導体を作るときに使われます。" },
+      { name: "ラクーンHD", code: "3031", kind: "q2", cap: 134,
+        what: "お店がメーカーから商品を仕入れるための、ネットの卸売サイトを運営する会社。",
+        goods: "仕入れサイト「スーパーデリバリー」、企業向けの後払い決済「Paid」" },
+      { name: "東和フードサービス", code: "3329", kind: "q2", cap: 171,
+        what: "首都圏を中心に、喫茶店やレストランを運営する会社。",
+        goods: "喫茶店「椿屋珈琲」、パスタとケーキの「ダッキーダック」" },
+      { name: "ピープル", code: "7865", kind: "q3", cap: 13,
+        what: "赤ちゃんや幼児向けのおもちゃメーカー。",
+        goods: "磁石でくっつくブロック「ピタゴラス」、いたずらおもちゃ「やりたい放題」" }
+    ]},
+    { date: "2026-12-01", items: [
+      { name: "伊藤園", code: "2593", kind: "q2", cap: 2896,
+        what: "お茶の飲料で国内最大手のメーカー。",
+        goods: "「お〜いお茶」「健康ミネラルむぎ茶」、カフェの「タリーズコーヒー」" }
+    ]},
+    { date: "2026-12-03", items: [
+      { name: "内田洋行", code: "8057", kind: "q1", cap: 1271,
+        what: "学校、役所、オフィス向けに、家具とITシステムを売る会社。",
+        goods: "一般向けの商品は少なめ。学校の教室の机やパソコン教室の設備、オフィス家具など。" }
+    ]},
+    { date: "2026-12-04", items: [
+      { name: "カナモト", code: "9678", kind: "fy", cap: 2047, time: "15:30",
+        what: "工事現場で使う建設機械を貸し出す、レンタルの大手。",
+        goods: "一般向けの商品はありません。ショベルカーや発電機を建設会社に貸しています。" },
+      { name: "ロック・フィールド", code: "2910", kind: "q2", cap: 370,
+        what: "デパ地下や駅ビルで、サラダや惣菜の店を運営する会社。",
+        goods: "サラダの「RF1」、「神戸コロッケ」" }
+    ]},
+    { date: "2026-12-09", items: [
+      { name: "ANYCOLOR", code: "5032", kind: "q2", cap: 1818, time: "15:30",
+        what: "VTuber（バーチャルYouTuber）のグループを運営する会社。",
+        goods: "「にじさんじ」の配信、グッズ、ライブイベント" }
+    ]},
+    { date: "2026-12-10", items: [
+      { name: "積水ハウス", code: "1928", kind: "q3", cap: 22910,
+        what: "住宅メーカーの最大手クラス。戸建てと賃貸住宅を建てています。",
+        goods: "戸建て住宅、賃貸住宅「シャーメゾン」" },
+      { name: "アインHD", code: "9627", kind: "q2", cap: 1998,
+        what: "処方せんの薬を出す調剤薬局の最大手。コスメ中心のドラッグストアも運営。",
+        goods: "「アイン薬局」、コスメとドラッグの店「アインズ&トルペ」" },
+      { name: "くら寿司", code: "2695", kind: "fy", cap: 1438,
+        what: "回転寿司チェーン。",
+        goods: "「くら寿司」。皿を入れるとガチャが回る「ビッくらポン！」" },
+      { name: "三井ハイテック", code: "6966", kind: "q3", cap: 1460, chip: "半導体関連",
+        what: "電気自動車のモーターの中心部品と、半導体チップを支える金属部品のメーカー。",
+        goods: "一般向けの商品はありません。電気自動車やハイブリッド車のモーターに使われます。" }
+    ]},
+    { date: "2026-12-11", items: [
+      { name: "丸千代山岡家", code: "3399", kind: "q3", cap: 1118,
+        what: "国道沿いに多い、24時間営業中心のラーメンチェーン。",
+        goods: "「ラーメン山岡家」" }
+    ]},
+    { date: "2026-12-14", items: [
+      { name: "神戸物産", code: "3038", kind: "fy", cap: 8676,
+        what: "「業務スーパー」の本部。自社工場で作った食品や輸入食品を、加盟店に卸しています。",
+        goods: "「業務スーパー」の大容量の冷凍食品やオリジナル商品" },
+      { name: "GENDA", code: "9166", kind: "q3", cap: 1301, time: "15:30",
+        what: "ゲームセンターを中心に、娯楽の店を買収して広げている会社。",
+        goods: "ゲームセンター「GiGO」、「カラオケBanBan」" }
+    ]},
+    { date: "2026-12-15", items: [
+      { name: "パーク24", code: "4666", kind: "fy", cap: 3097,
+        what: "時間貸し駐車場の最大手。カーシェアも運営。",
+        goods: "駐車場「タイムズ」、カーシェア「タイムズカー」" },
+      { name: "ビジョナル", code: "4194", kind: "q1", cap: 4030, time: "15:30",
+        what: "転職サイトを運営する会社。",
+        goods: "転職サイト「ビズリーチ」" },
+      { name: "ギフトHD", code: "9279", kind: "fy", cap: 1024,
+        what: "家系ラーメンのチェーンを運営する会社。",
+        goods: "「町田商店」" }
+    ]},
+    { date: "2026-12-25", items: [
+      { name: "壱番屋", code: "7630", kind: "q3", cap: 1938,
+        what: "カレー専門店のチェーン。",
+        goods: "「カレーハウスCoCo壱番屋」" }
+    ]},
+    { date: "2026-12-28", items: [
+      { name: "アンドエスティHD", code: "2685", kind: "q3", cap: 1562,
+        what: "ショッピングモールに多いカジュアル衣料の会社（旧アダストリア）。",
+        goods: "「グローバルワーク」「ニコアンド」「ローリーズファーム」" }
+    ]},
+    { date: null, label: "12月下旬", items: [
+      { name: "しまむら", code: "8227", kind: "q3", cap: 8077,
+        what: "郊外に多い、低価格の衣料品チェーン。",
+        goods: "「ファッションセンターしまむら」「アベイル」「バースデイ」" },
+      { name: "DCM", code: "3050", kind: "q3", cap: 2474,
+        what: "ホームセンターの大手。",
+        goods: "ホームセンター「DCM」" },
+      { name: "日本オラクル", code: "4716", kind: "q2", cap: null, big: true,
+        what: "企業や役所のシステムで使うデータベースとクラウドを売る、米オラクルの日本法人。",
+        goods: "一般向けの商品はありません。銀行や通販サイトの裏側のデータ管理に使われます。",
+        note: "今年の発表日は未確認です。去年の中間決算は12月23日でした。" }
+    ]}
+  ];
+
+  // 調べた時点の株価（円）。2026年11月20日の終値。
+  var PRICE_AS_OF = "11/20終値";
+  var PRICE = {
+    "2391": 1150, "2590": 3045, "7590": 381, "4369": 2409, "3031": 620, "3329": 2089, "7865": 298,
+    "2593": 3353, "8057": 2396, "9678": 5460, "2910": 1380, "5032": 2890, "1928": 3431, "9627": 5390,
+    "2695": 1731, "6966": 679, "3399": 5300, "3038": 3173, "9166": 663, "4666": 1778, "4194": 9751,
+    "9279": 2418, "7630": 1213, "2685": 3165, "8227": 3619, "3050": 1687, "4716": 9828
+  };
+  var WD = ["日", "月", "火", "水", "木", "金", "土"];
+  var mode = "all";
+  function byId(id) { return document.getElementById(id); }
+  function todayJst() {
+    var now = new Date(Date.now() + 9 * 3600 * 1000);
+    return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  }
+  function parts(iso) {
+    var q = iso.split("-");
+    var t = Date.UTC(+q[0], +q[1] - 1, +q[2]);
+    return { m: +q[1], d: +q[2], w: WD[new Date(t).getUTCDay()], t: t };
+  }
+  function isBig(c) { return c.big === true || (c.cap !== null && c.cap >= 1000); }
+  function show(c) {
+    if (mode === "half") return c.kind === "q2";
+    if (mode === "big") return isBig(c);
+    return true;
+  }
+  function mk(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function coCard(c) {
+    var card = mk("article", "co" + (isBig(c) ? " big" : ""));
+    var top = mk("div", "top");
+    top.appendChild(mk("span", "name", c.name));
+    top.appendChild(mk("span", "code num", c.code));
+    card.appendChild(top);
+    if (PRICE[c.code]) {
+      var pr = mk("p", "price num");
+      pr.appendChild(mk("span", "plabel", "1株"));
+      pr.appendChild(mk("span", "pnum", PRICE[c.code].toLocaleString("ja-JP")));
+      pr.appendChild(mk("span", "pyen", "円"));
+      pr.appendChild(mk("span", "pasof", PRICE_AS_OF));
+      card.appendChild(pr);
+    }
+    var tags = mk("div", "tags"), k = KIND[c.kind];
+    tags.appendChild(mk("span", "tag " + k.cls, k.label));
+    if (c.chip) tags.appendChild(mk("span", "tag chipnote", c.chip));
+    if (c.time) tags.appendChild(mk("span", "tag", c.time + " 発表"));
+    card.appendChild(tags);
+    card.appendChild(mk("p", "what", c.what));
+    var g = mk("p", "goods");
+    g.appendChild(mk("b", "", "身近な商品　"));
+    g.appendChild(document.createTextNode(c.goods));
+    card.appendChild(g);
+    var cap = c.cap === null ? "" : "時価総額 約" + c.cap.toLocaleString("ja-JP") + "億円";
+    if (cap || c.note) card.appendChild(mk("p", "cnote num", [cap, c.note].filter(Boolean).join("　")));
+    return card;
+  }
+  function dayRow(day, items, today) {
+    var row = mk("section", "day"), date = mk("div", "date num");
+    if (day.date) {
+      var p = parts(day.date), diff = Math.round((p.t - today) / 86400000);
+      date.appendChild(mk("div", "m", p.m + "月"));
+      date.appendChild(mk("div", "d", String(p.d)));
+      date.appendChild(mk("div", "w", p.w + "曜"));
+      if (diff < 0) { row.className += " past"; date.appendChild(mk("div", "left", "予定日経過")); }
+      else date.appendChild(mk("div", "left", diff === 0 ? "今日" : "あと" + diff + "日"));
+    } else {
+      date.className += " undated";
+      date.appendChild(mk("div", "d", day.label));
+      date.appendChild(mk("div", "m", "日付未定"));
+    }
+    row.appendChild(date);
+    var box = mk("div", "items");
+    items.forEach(function (c) { box.appendChild(coCard(c)); });
+    row.appendChild(box);
+    return row;
+  }
+  function renderCal() {
+    var list = byId("calList"), today = todayJst(), total = 0;
+    list.textContent = "";
+    DAYS.forEach(function (day) {
+      var items = day.items.filter(show);
+      if (!items.length) return;
+      total += items.length;
+      list.appendChild(dayRow(day, items, today));
+    });
+    if (!total) list.appendChild(mk("p", "empty", "当てはまる会社はありません。"));
+    byId("calCount").textContent = total + "社を表示中";
+  }
+  // 損益の画面に出す、これから来る直近2日ぶん
+  function renderNext() {
+    var list = byId("nextList"), today = todayJst(), n = 0;
+    list.textContent = "";
+    DAYS.forEach(function (day) {
+      if (n >= 2 || !day.date || parts(day.date).t < today) return;
+      list.appendChild(dayRow(day, day.items, today));
+      n++;
+    });
+    if (!n) list.appendChild(mk("p", "empty", "この先の予定は入っていません。"));
+  }
+  function setMode(m) {
+    mode = m;
+    [["all", "calAll"], ["half", "calHalf"], ["big", "calBig"]].forEach(function (a) {
+      byId(a[1]).setAttribute("aria-pressed", a[0] === m ? "true" : "false");
+    });
+    renderCal();
+  }
+  byId("calAll").addEventListener("click", function () { setMode("all"); });
+  byId("calHalf").addEventListener("click", function () { setMode("half"); });
+  byId("calBig").addEventListener("click", function () { setMode("big"); });
+  renderCal();
+
+  // 並べ方
+  var tabs = byId("tabs"), pl = byId("pagePl"), cal = byId("cal"), next = byId("nextCard");
+  function showTab(t) {
+    pl.hidden = t !== "pl"; cal.hidden = t !== "cal"; byId("pageLog").hidden = t !== "log"; byId("pageTodo").hidden = t !== "todo"; byId("pageSold").hidden = t !== "sold";
+    byId("tabSold").setAttribute("aria-pressed", t === "sold" ? "true" : "false");
+    if (t === "sold") renderSold();
+    byId("tabTodo").setAttribute("aria-pressed", t === "todo" ? "true" : "false");
+    byId("tabPl").setAttribute("aria-pressed", t === "pl" ? "true" : "false");
+    byId("tabCal").setAttribute("aria-pressed", t === "cal" ? "true" : "false");
+    byId("tabLog").setAttribute("aria-pressed", t === "log" ? "true" : "false");
+    if (t === "log") renderLog();
+    try { localStorage.setItem("kabuTab", t); } catch (e) {}
+    if (t === "pl") window.dispatchEvent(new Event("resize"));   // グラフの幅を測り直す
+  }
+  if (LAYOUT === "tabs") {
+    tabs.hidden = false;
+    byId("tabPl").addEventListener("click", function () { showTab("pl"); });
+    byId("tabCal").addEventListener("click", function () { showTab("cal"); });
+    if (LOG_STYLE === "tab") { byId("tabLog").hidden = false; byId("tabLog").addEventListener("click", function () { showTab("log"); }); }
+    if (TODO_STYLE === "tab") { tabs.classList.add("three"); byId("tabTodo").hidden = false; byId("tabTodo").addEventListener("click", function () { showTab("todo"); }); }
+    tabs.classList.add(TODO_STYLE === "tab" ? "four" : "three");
+    byId("tabSold").hidden = false; byId("tabSold").addEventListener("click", function () { showTab("sold"); });
+    var saved = "pl";
+    try {
+      var st = localStorage.getItem("kabuTab");
+      if (st === "cal" || (st === "log" && LOG_STYLE === "tab") || (st === "todo" && TODO_STYLE === "tab") || st === "sold") saved = st;
+    } catch (e) {}
+    showTab(saved);
+  } else if (LAYOUT === "stack") {
+    cal.hidden = false; cal.className += " below";
+  } else {
+    next.hidden = false; cal.className += " below";
+    renderNext();
+    byId("calToggle").addEventListener("click", function () {
+      cal.hidden = !cal.hidden;
+      this.setAttribute("aria-expanded", cal.hidden ? "false" : "true");
+      this.textContent = cal.hidden ? "カレンダーを全部見る" : "カレンダーを閉じる";
+      if (!cal.hidden) cal.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+})();
+</script>
+</body>
+</html>
