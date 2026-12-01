@@ -192,6 +192,36 @@
   .sold-month .mh b { font-size: 15px; }
   .sold-month .mh span { font-size: 13px; font-weight: 700; }
   .sold-month .mh em { font-style: normal; font-size: 11px; color: var(--sub); margin-left: 8px; font-weight: 500; }
+  .smemo { grid-column: 1 / -1; margin-top: 6px; min-width: 0; }
+  .smemo button { font: inherit; cursor: pointer; }
+  .sm-add { font-size: 12px; color: var(--sub); background: transparent; border: 1px dashed var(--line); border-radius: 8px; padding: 5px 10px; }
+  .sm-view { display: flex; gap: 10px; align-items: flex-start; background: var(--bg); border-radius: 10px; padding: 9px 11px; }
+  .sm-body { flex: 1; min-width: 0; font-size: 13px; line-height: 1.6; }
+  .sm-lab { display: inline-block; font-size: 10px; font-weight: 700; color: var(--sub); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin-right: 6px; vertical-align: 1px; }
+  .sm-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+  .sm-when { display: block; font-size: 10.5px; color: var(--sub); margin-top: 2px; }
+  .sm-btn { flex: none; font-size: 12px; color: var(--sub); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+  .sm-edit textarea, .sm-field, .mspanel textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; line-height: 1.5; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; resize: none; overflow: hidden; }
+  .sm-field { font-size: 14px; min-height: 38px; }
+  .sm-field:placeholder-shown { border-style: dashed; background: transparent; }
+  .sm-acts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .sm-acts button { font-size: 13px; border-radius: 10px; padding: 7px 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  .sm-acts .ok { background: var(--series, #2a78d6); border-color: transparent; color: #fff; font-weight: 700; }
+  .sm-acts .del { margin-left: auto; border-color: transparent; background: transparent; color: var(--sub); text-decoration: underline; font-size: 12px; }
+  .sm-acts .del[hidden] { display: none; }
+  .smemo .sm-chip { font-size: 12px; color: var(--sub); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; white-space: nowrap; }
+  .smemo .sm-chip.has { color: var(--series, #2a78d6); border-color: var(--series, #2a78d6); font-weight: 700; }
+  .smemo:has(.sm-chip) { display: flex; gap: 8px; align-items: center; }
+  .sm-prev { flex: 1; min-width: 0; font-size: 12px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .msheet { position: fixed; inset: 0; z-index: 50; }
+  .msheet[hidden] { display: none; }
+  .msback { position: absolute; inset: 0; background: rgba(0,0,0,.35); }
+  .mspanel { position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 18px 18px 0 0; padding: 8px 16px 24px; }
+  .mspanel textarea { overflow: auto; }
+  .msgrip { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 4px auto 12px; }
+  .mstitle { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+  .sold-item .smemo { grid-column: 1 / -1; }
+  .sold-tbl tr.memorow td { border-top: 0; padding-top: 0; white-space: normal; text-align: left; }
   .sold-empty { padding: 20px 16px; font-size: 13px; color: var(--sub); line-height: 1.7; }
   .sold-info { margin: 12px 0 0; }
   .sold-info .up { color: var(--up); } .sold-info .down { color: var(--down); }
@@ -617,6 +647,95 @@ var SORT_STYLE = "seg";   // 並び替えの見せ方： "seg"＝保有株の上
 })();
 // ==========================================================
 
+// ===== 銘柄ごとのメモ（保有株・換金済）。このブラウザに保存 =====
+var MEMO_STYLE = "sheet";  // "inline"＝その場で開いて書く / "field"＝いつも入力欄を出しておく / "sheet"＝下から出る画面で書く
+var SMEMO_KEY = "kabuStockMemo.v1";
+var smemos = {};
+try { smemos = JSON.parse(localStorage.getItem(SMEMO_KEY) || "{}") || {}; } catch (e) { smemos = {}; }
+function saveSmemos() { try { localStorage.setItem(SMEMO_KEY, JSON.stringify(smemos)); } catch (e) {} }
+function escH(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function smGet(el) {
+  var k = el.getAttribute("data-key"), fb = el.getAttribute("data-fb");
+  return smemos[k] || (fb && smemos[fb]) || null;
+}
+function smSet(el, text) {
+  var k = el.getAttribute("data-key");
+  text = String(text || "").replace(/\s+$/, "");
+  if (text) smemos[k] = { t: text, at: Date.now() };
+  else { delete smemos[k]; var fb = el.getAttribute("data-fb"); if (fb && smemos[fb]) smemos[k] = { t: "", at: Date.now() }; }
+  saveSmemos();
+}
+function smWhen(m) { var d = new Date(m.at); return (d.getMonth() + 1) + "/" + d.getDate() + " に書いた"; }
+// 保有株は銘柄コード、換金済は「コード＋売った日時」で分ける。売ったあとも、持っていたときのメモを引き継いで表示する
+function smemoSlot(kind, x) {
+  var key = kind === "h" ? "h:" + x.code : "s:" + x.code + ":" + x.soldAt;
+  var fb = kind === "s" ? ' data-fb="h:' + escH(x.code) + '"' : "";
+  return '<div class="smemo" data-key="' + escH(key) + '"' + fb + ' data-name="' + escH(x.name) + '"></div>';
+}
+function autoGrow(ta) { ta.style.height = "auto"; ta.style.height = Math.max(ta.scrollHeight, 38) + "px"; }
+function paintMemo(el) {
+  var m = smGet(el), text = m && m.t ? m.t : "";
+  if (MEMO_STYLE === "field") {
+    if (el.firstChild && el.firstChild.tagName === "TEXTAREA") return;
+    el.innerHTML = '<textarea class="sm-field" rows="1" placeholder="メモを書く…（書くと自動で保存）"></textarea>';
+    var ta = el.firstChild; ta.value = text;
+    ta.addEventListener("input", function () { autoGrow(ta); smSet(el, ta.value); });
+    setTimeout(function () { autoGrow(ta); }, 0);
+    return;
+  }
+  if (MEMO_STYLE === "sheet") {
+    el.innerHTML = '<button type="button" class="sm-chip' + (text ? " has" : "") + '">✎ メモ' + (text ? "" : "を書く") + '</button>' +
+      (text ? '<span class="sm-prev">' + escH(text.split("\n")[0]) + '</span>' : "");
+    el.querySelector(".sm-chip").addEventListener("click", function () { openMemoSheet(el); });
+    var pv = el.querySelector(".sm-prev"); if (pv) pv.addEventListener("click", function () { openMemoSheet(el); });
+    return;
+  }
+  // inline
+  if (text) {
+    el.innerHTML = '<div class="sm-view"><div class="sm-body"><span class="sm-lab">メモ</span><span class="sm-text"></span><span class="sm-when num">' + smWhen(m) + '</span></div>' +
+      '<button type="button" class="sm-btn">直す</button></div>';
+    el.querySelector(".sm-text").textContent = text;
+  } else {
+    el.innerHTML = '<button type="button" class="sm-add">＋ メモを書く</button>';
+  }
+  el.querySelector("button").addEventListener("click", function () { editMemoInline(el); });
+}
+function editMemoInline(el) {
+  var m = smGet(el), text = m && m.t ? m.t : "";
+  el.innerHTML = '<div class="sm-edit"><textarea rows="2" placeholder="この銘柄のメモ（買った理由、売る目安など）"></textarea>' +
+    '<div class="sm-acts"><button type="button" class="ok">保存</button><button type="button" class="cancel">やめる</button>' + (text ? '<button type="button" class="del">メモを消す</button>' : "") + '</div></div>';
+  var ta = el.querySelector("textarea"); ta.value = text; autoGrow(ta); ta.focus();
+  ta.addEventListener("input", function () { autoGrow(ta); });
+  el.querySelector(".ok").addEventListener("click", function () { smSet(el, ta.value); paintMemo(el); });
+  el.querySelector(".cancel").addEventListener("click", function () { paintMemo(el); });
+  var d = el.querySelector(".del"); if (d) d.addEventListener("click", function () { smSet(el, ""); paintMemo(el); });
+}
+function openMemoSheet(el) {
+  var sh = $("memoSheet");
+  if (!sh) {
+    sh = document.createElement("div"); sh.id = "memoSheet"; sh.className = "msheet";
+    sh.innerHTML = '<div class="msback"></div><div class="mspanel"><div class="msgrip"></div><div class="mstitle"></div>' +
+      '<textarea rows="5" placeholder="この銘柄のメモ（買った理由、売る目安など）"></textarea>' +
+      '<div class="sm-acts"><button type="button" class="ok">保存</button><button type="button" class="cancel">やめる</button><button type="button" class="del">メモを消す</button></div></div>';
+    document.body.appendChild(sh);
+  }
+  var m = smGet(el), ta = sh.querySelector("textarea");
+  sh.querySelector(".mstitle").textContent = el.getAttribute("data-name") + " のメモ";
+  ta.value = m && m.t ? m.t : "";
+  sh.querySelector(".del").hidden = !(m && m.t);
+  sh.hidden = false;
+  function close() { sh.hidden = true; }
+  sh.querySelector(".msback").onclick = close;
+  sh.querySelector(".cancel").onclick = close;
+  sh.querySelector(".ok").onclick = function () { smSet(el, ta.value); paintMemo(el); close(); };
+  sh.querySelector(".del").onclick = function () { smSet(el, ""); paintMemo(el); close(); };
+}
+function paintMemos(root) {
+  var els = (root || document).querySelectorAll(".smemo");
+  for (var i = 0; i < els.length; i++) paintMemo(els[i]);
+}
+// ==========================================================
+
 // ===== 換金済（売った株） =====
 function soldPl(x) { return (x.price - x.cost) * x.shares; }
 function soldDays(x) {
@@ -687,7 +806,8 @@ function renderSold() {
       var v = soldPl(x);
       html += '<tr><td><div class="n">' + x.name + '</div><div class="m">' + mdOf(x.soldAt) + ' 売却・' + x.shares + '株</div></td>' +
         '<td class="num">' + pyen(x.cost) + '<div class="m">→ ' + pyen(x.price) + (x.tmp ? '（仮）' : '') + '</div></td>' +
-        '<td class="num ' + signedCls(v) + '"><b>' + signedYen(v) + '</b><div class="m">' + pct(x) + '</div></td></tr>';
+        '<td class="num ' + signedCls(v) + '"><b>' + signedYen(v) + '</b><div class="m">' + pct(x) + '</div></td></tr>' +
+        '<tr class="memorow"><td colspan="3">' + smemoSlot("s", x) + '</td></tr>';
     });
     html += '</tbody><tfoot><tr><td>合計</td><td></td><td class="num ' + signedCls(tot) + '">' + signedYen(tot) + '</td></tr></tfoot></table></section>';
   } else if (SOLD_STYLE === "month") {
@@ -712,9 +832,10 @@ function renderSold() {
       '<div class="pv num ' + signedCls(v) + '">' + signedYen(v) + '<small>' + pct(x) + '</small></div>' +
       '<div class="mt num">' + x.code + '・' + x.shares + '株</div>' +
       '<div class="dt num"><span>買値 <b>' + pyen(x.cost) + '</b> → 売値 <b>' + pyen(x.price) + '</b>' + (x.tmp ? '（仮）' : '') + '</span>' +
-      '<span>' + mdOf(x.soldAt) + ' に売却' + (dd ? '（' + dd + '日持った）' : '') + '</span></div></div>';
+      '<span>' + mdOf(x.soldAt) + ' に売却' + (dd ? '（' + dd + '日持った）' : '') + '</span></div>' + smemoSlot("s", x) + '</div>';
   }
   box.innerHTML = html;
+  paintMemos(box);
 }
 
 // ===== やることリスト（このパソコンのChromeに保存。チェックしても消さずに薄く残す） =====
@@ -1006,10 +1127,11 @@ function buildRows() {
         '<div class="lines num" data-f="lines">' +
           '<span>下の売りライン <b>' + yen(h.cost * (1 + SELL_DOWN)) + '</b></span>' +
           '<span>上の売りライン <b>' + yen(h.cost * (1 + SELL_UP_FROM)) + '〜' + yen(h.cost * (1 + SELL_UP)) + '</b></span>' +
-        '</div>' +
+        '</div>' + smemoSlot("h", h) +
       '</div>';
   }
   $("rows").innerHTML = html;
+  paintMemos($("rows"));
 }
 
 // ===== 保有株の並び替え（売買代金・出来高・株価） =====
@@ -1645,7 +1767,7 @@ function renderLog() {
 }
 function exportLog() {
   try {
-    var out = JSON.parse(JSON.stringify(store)); out.todo = todos;
+    var out = JSON.parse(JSON.stringify(store)); out.todo = todos; out.smemo = smemos;
     var blob = new Blob([JSON.stringify(out)], { type: "application/json" });
     var a = document.createElement("a"), d = new Date();
     a.href = URL.createObjectURL(blob);
@@ -1661,6 +1783,10 @@ function importLog(file) {
     if (!s || !s.m || !s.d) throw new Error("bad");
     for (c in s.m) { var m = store.m[c] || (store.m[c] = {}); for (t in s.m[c]) m[t] = s.m[c][t]; }
     for (c in s.d) { var d = store.d[c] || (store.d[c] = {}); for (k in s.d[c]) { var o = d[k], n = s.d[c][k]; if (!o || o[0] <= n[0]) d[k] = n; } }
+    if (s.smemo && typeof s.smemo === "object") {
+      for (var mk2 in s.smemo) if (!smemos[mk2] || (s.smemo[mk2].at || 0) > (smemos[mk2].at || 0)) smemos[mk2] = s.smemo[mk2];
+      saveSmemos(); paintMemos(document);
+    }
     if (Array.isArray(s.todo)) {
       var have = {}; todos.forEach(function (t) { have[t.id] = 1; });
       s.todo.forEach(function (t) { if (t && t.id && !have[t.id]) todos.push(t); });
