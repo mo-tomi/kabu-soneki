@@ -51,6 +51,16 @@
   .row .vols { font-size: 12px; color: var(--sub); grid-column: 1 / -1; display: flex; gap: 14px; flex-wrap: wrap; }
   .row .vols b { color: var(--ink); font-weight: 600; }
   .row .vols:empty { display: none; }
+  .row .lines b.gainv { color: var(--up); }
+  .row .gain { text-align: right; font-size: 11px; color: var(--sub); white-space: nowrap; margin-top: 2px; }
+  .row .gain b { color: var(--up); font-weight: 600; }
+  .row .gbar { grid-column: 1 / -1; margin-top: 4px; }
+  .gbar .track { position: relative; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--sub) 18%, transparent); overflow: hidden; }
+  .gbar .zone { position: absolute; right: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--up) 30%, transparent); }
+  .gbar .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--up); border-radius: 4px; }
+  .gbar .lab { position: relative; height: 16px; margin-top: 3px; font-size: 11px; color: var(--sub); }
+  .gbar .lab span { position: absolute; top: 0; white-space: nowrap; }
+  .gbar .lab b { color: var(--up); font-weight: 600; }
   .row span.sorted { background: color-mix(in srgb, var(--series, #2a78d6) 14%, transparent); border-radius: 6px; padding: 0 6px; margin: 0 -6px; }
   .row span.sorted b { color: var(--series, #2a78d6); }
   .row .plsorted { background: color-mix(in srgb, var(--series, #2a78d6) 10%, transparent); border-radius: 8px; padding: 2px 6px; margin: -2px -6px; }
@@ -618,6 +628,7 @@ var REFRESH_SEC = 60;   // 何秒ごとに取りにいくか
 var SELL_DOWN = -0.35;  // 下の売りライン：買値から−35%（2026/11/25に−10%から変更）
 var SELL_UP_FROM = 0.15; // 上の売りライン：買値から+15%〜+20%のあいだで売る（2026/11/30に+20%から変更）
 var SELL_UP = 0.20;
+var GAIN_STYLE = "side";  // 売りゾーンで売ったときの利益額の見せ方："line"=売りラインの行に書く / "side"=損益の数字の下 / "bar"=ゲージ
 var PURCHASED_AT = "2026-11-20T10:57:00+09:00";  // 買った日時（グラフの始点）
 var LAYOUT = "tabs";  // 損益と決算カレンダーの並べ方： "tabs"＝上のボタンで切り替え / "stack"＝縦に並べる / "next"＝損益の下に直近だけ
 var MARKET_STYLE = "card";   // 切り替えの置き場所： "top"＝合計の上に大きく / "card"＝合計の枠の中 / "title"＝見出しの横に小さく
@@ -1113,6 +1124,29 @@ async function getQuote(h, override) {
   return q;
 }
 
+// 売りゾーン（+15〜20%）で売ったときの利益額（株数ぶんの合計）
+function gainAt(h) { var c = h.cost * h.shares; return [Math.round(c * SELL_UP_FROM), Math.round(c * SELL_UP)]; }
+function gainSpan(h) {
+  if (GAIN_STYLE !== "line") return "";
+  var g = gainAt(h);
+  return '<span>そのときの利益 <b class="gainv">+' + yen(g[0]) + '〜+' + yen(g[1]) + '</b></span>';
+}
+function gainSide(h) {
+  if (GAIN_STYLE !== "side") return "";
+  var g = gainAt(h);
+  return '<div class="gain num">売り目安 <b>+' + yen(g[0]) + '〜+' + yen(g[1]) + '</b></div>';
+}
+function gainBar(h) {
+  if (GAIN_STYLE !== "bar") return "";
+  var g = gainAt(h), z = (SELL_UP_FROM / SELL_UP * 100);
+  return '<div class="gbar num">' +
+    '<div class="track"><div class="zone" style="left:' + z + '%"></div><div class="fill" data-f="gfill"></div></div>' +
+    '<div class="lab"><span style="left:0">買値</span>' +
+    '<span style="right:' + (100 - z + 1) + '%">+' + Math.round(SELL_UP_FROM * 100) + '% <b>+' + yen(g[0]) + '</b></span>' +
+    '<span style="right:0">+' + Math.round(SELL_UP * 100) + '% <b>+' + yen(g[1]) + '</b></span></div>' +
+  '</div>';
+}
+
 function buildRows() {
   var html = "";
   for (var i = 0; i < HOLDINGS.length; i++) {
@@ -1121,13 +1155,13 @@ function buildRows() {
       '<div class="row" id="row-' + h.code + '">' +
         '<div><div class="name">' + h.name + '</div>' +
         '<div class="meta num">' + h.code + '・' + h.shares + '株・買値 ' + pyen(h.cost) + (h.tmp ? '（仮）' : '') + '</div></div>' +
-        '<div><div class="pl num flat" data-f="pl">—</div><div class="plpct num flat" data-f="plpct">&nbsp;</div></div>' +
+        '<div><div class="pl num flat" data-f="pl">—</div><div class="plpct num flat" data-f="plpct">&nbsp;</div>' + gainSide(h) + '</div>' +
         '<div class="price num" data-f="price">株価を取得中…</div>' +
         '<div class="vols num" data-f="vols"></div>' +
         '<div class="lines num" data-f="lines">' +
           '<span>下の売りライン <b>' + yen(h.cost * (1 + SELL_DOWN)) + '</b></span>' +
-          '<span>上の売りライン <b>' + yen(h.cost * (1 + SELL_UP_FROM)) + '〜' + yen(h.cost * (1 + SELL_UP)) + '</b></span>' +
-        '</div>' + smemoSlot("h", h) +
+          '<span>上の売りライン <b>' + yen(h.cost * (1 + SELL_UP_FROM)) + '〜' + yen(h.cost * (1 + SELL_UP)) + '</b></span>' + gainSpan(h) +
+        '</div>' + gainBar(h) + smemoSlot("h", h) +
       '</div>';
   }
   $("rows").innerHTML = html;
@@ -1271,9 +1305,11 @@ function render() {
     if (hitLo || hitHi) anyHit = true;
     row.querySelector('[data-f="lines"]').innerHTML =
       '<span>下の売りライン <b>' + yen(lo) + '</b>' + (hitLo ? '' : '（あと ' + yen(q.price - lo) + '）') + '</span>' +
-      '<span>上の売りライン <b>' + yen(hi0) + '〜' + yen(hi) + '</b>' + (hitHi ? '' : '（あと ' + yen(hi0 - q.price) + '）') + '</span>' +
+      '<span>上の売りライン <b>' + yen(hi0) + '〜' + yen(hi) + '</b>' + (hitHi ? '' : '（あと ' + yen(hi0 - q.price) + '）') + '</span>' + gainSpan(h) +
       (hitLo ? '<span class="badge">売りラインに到達</span>' : hitHi ? '<span class="badge">' + (q.price >= hi ? '+20%を超えた' : '売りゾーン（+15〜20%）の中') + '</span>' : '');
     row.className = "row" + ((hitLo || hitHi) ? " hit" : "");
+    var gf = row.querySelector('[data-f="gfill"]');
+    if (gf) gf.style.width = Math.max(0, Math.min(1, (pl / cost) / SELL_UP)) * 100 + "%";
   }
 
   sortRows();
