@@ -592,7 +592,7 @@
 
   <footer>
     <p>赤がプラス、緑がマイナスです（証券会社の画面と同じ色づかい）。</p>
-    <p>売りラインは、買値から−35%と、+15〜20%の株価です。届いても自動では売られません。</p>
+    <p>売りラインは、買値から−35%と、+10〜15%の株価です。届いても自動では売られません。</p>
     <p>株価は無料の非公式データで、実際より15〜20分ほど遅れます。データ元の都合で止まることがあります。</p>
     <p>正確な損益は楽天証券の「保有商品一覧」で確認してください。</p>
   </footer>
@@ -643,8 +643,8 @@
 <script>
 var REFRESH_SEC = 60;   // 何秒ごとに取りにいくか
 var SELL_DOWN = -0.35;  // 下の売りライン：買値から−35%（2026/11/25に−10%から変更）
-var SELL_UP_FROM = 0.15; // 上の売りライン：買値から+15%〜+20%のあいだで売る（2026/11/30に+20%から変更）
-var SELL_UP = 0.20;
+var SELL_UP_FROM = 0.10; // 上の売りライン：買値から+10%〜+15%のあいだで売る（11/30に+20%→+15〜20%、12/2に+10〜15%へ変更）
+var SELL_UP = 0.15;
 var GAIN_STYLE = "side";  // 売りゾーンで売ったときの利益額の見せ方："line"=売りラインの行に書く / "side"=損益の数字の下 / "bar"=ゲージ
 var PURCHASED_AT = "2026-11-20T10:57:00+09:00";  // 買った日時（グラフの始点）
 var LAYOUT = "tabs";  // 損益と決算カレンダーの並べ方： "tabs"＝上のボタンで切り替え / "stack"＝縦に並べる / "next"＝損益の下に直近だけ
@@ -1192,7 +1192,7 @@ async function getQuote(h, override) {
   return q;
 }
 
-// 売りゾーン（+15〜20%）で売ったときの利益額（株数ぶんの合計）
+// 売りゾーン（+10〜15%）で売ったときの利益額（株数ぶんの合計）
 function gainAt(h) { var c = h.cost * h.shares; return [Math.round(c * SELL_UP_FROM), Math.round(c * SELL_UP)]; }
 function gainSpan(h) {
   if (GAIN_STYLE !== "line") return "";
@@ -1374,7 +1374,7 @@ function render() {
     row.querySelector('[data-f="lines"]').innerHTML =
       '<span>下の売りライン <b>' + yen(lo) + '</b>' + (hitLo ? '' : '（あと ' + yen(q.price - lo) + '）') + '</span>' +
       '<span>上の売りライン <b>' + yen(hi0) + '〜' + yen(hi) + '</b>' + (hitHi ? '' : '（あと ' + yen(hi0 - q.price) + '）') + '</span>' + gainSpan(h) +
-      (hitLo ? '<span class="badge">売りラインに到達</span>' : hitHi ? '<span class="badge">' + (q.price >= hi ? '+20%を超えた' : '売りゾーン（+15〜20%）の中') + '</span>' : '');
+      (hitLo ? '<span class="badge">売りラインに到達</span>' : hitHi ? '<span class="badge">' + (q.price >= hi ? '+' + Math.round(SELL_UP * 100) + '%を超えた' : '売りゾーン（+' + Math.round(SELL_UP_FROM * 100) + '〜' + Math.round(SELL_UP * 100) + '%）の中') + '</span>' : '');
     row.className = "row" + ((hitLo || hitHi) ? " hit" : "");
     var gf = row.querySelector('[data-f="gfill"]');
     if (gf) gf.style.width = Math.max(0, Math.min(1, (pl / cost) / SELL_UP)) * 100 + "%";
