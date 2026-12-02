@@ -232,6 +232,23 @@
   .mstitle { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
   .sold-item .smemo { grid-column: 1 / -1; }
   .sold-tbl tr.memorow td { border-top: 0; padding-top: 0; white-space: normal; text-align: left; }
+  .sold-item .dt .wait { color: var(--sub); }
+  .sold-item .dt { row-gap: 4px; }
+  .sold-item .dt b.up { color: var(--up); } .sold-item .dt b.down { color: var(--down); }
+  .sold-item .snow { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .sold-item .snow > div { background: var(--bg); border-radius: 10px; padding: 8px 10px; }
+  .snow em, .sflow em { display: block; font-style: normal; font-size: 11px; color: var(--sub); }
+  .snow b { font-size: 17px; font-weight: 700; }
+  .snow i, .sflow i { display: block; font-style: normal; font-size: 11px; color: var(--sub); }
+  .snow .wait { grid-column: 1 / -1; font-size: 12px; color: var(--sub); }
+  .sold-item .sflow { grid-column: 1 / -1; display: flex; align-items: stretch; gap: 5px; margin-top: 8px; }
+  .sflow > div { flex: 1; min-width: 0; background: var(--bg); border-radius: 10px; padding: 7px 8px; }
+  .sflow > div.now { box-shadow: inset 0 0 0 1.5px var(--series, #2a78d6); }
+  .sflow > span { align-self: center; color: var(--sub); font-size: 12px; }
+  .sflow b { font-size: 14px; font-weight: 700; }
+  .sflow i.up, .snow i.up { color: var(--up); } .sflow i.down, .snow i.down { color: var(--down); }
+  .sold-item .sverdict { grid-column: 1 / -1; font-size: 12px; color: var(--sub); margin-top: 6px; }
+  .sold-item .sverdict b { color: var(--ink); font-weight: 600; }
   .sold-empty { padding: 20px 16px; font-size: 13px; color: var(--sub); line-height: 1.7; }
   .sold-info { margin: 12px 0 0; }
   .sold-info .up { color: var(--up); } .sold-info .down { color: var(--down); }
@@ -791,6 +808,56 @@ function soldChart(list) {
     '<div class="sc-key"><span><i class="kb"></i>1回ごとの損益</span><span><i class="kl"></i>累計</span></div></div>' +
     '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="利確した損益の推移。累計 ' + signedYen(last.c) + '">' + g + '</svg></section>';
 }
+// ===== 換金済の銘柄の「いまの株価」と、売ってからの値動き =====
+var SOLDNOW_STYLE = "box";   // 見せ方："line"=1行で書く / "box"=2つの箱 / "flow"=買値→売値→いま の流れ
+var soldQuotes = {}, soldFailed = {}, soldBusy = false, soldLast = 0;
+function soldNow(x) {
+  var q = quotes[x.code] || soldQuotes[x.code];
+  if (!q || typeof q.price !== "number") return null;
+  return { price: q.price, time: q.time, chg: q.price / x.price - 1, diff: (q.price - x.price) * x.shares };
+}
+function whenLabel(t) {
+  var d = new Date(t * 1000), n = new Date(Date.now());
+  var same = d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
+  return (same ? "" : (d.getMonth() + 1) + "/" + d.getDate() + " ") + hhmm(d) + " 時点";
+}
+async function refreshSold(force) {
+  if (soldBusy || !SOLD.length) return;
+  if (!force && Date.now() - soldLast < 60000) return;   // タブを開き直しただけなら1分は取り直さない
+  soldBusy = true; soldLast = Date.now();
+  var seen = {};
+  for (var i = 0; i < SOLD.length; i++) {
+    var x = SOLD[i];
+    if (seen[x.code]) continue;
+    seen[x.code] = true;
+    if (HOLDINGS.some(function (h) { return h.code === x.code; })) continue;   // いまも持っている銘柄は損益タブの株価を使う
+    try { soldQuotes[x.code] = await getQuote(x, { q: "interval=1d&range=5d", step: 23400 }); soldFailed[x.code] = false; }
+    catch (e) { soldFailed[x.code] = true; }
+  }
+  soldBusy = false;
+  var pg = $("pageSold");
+  if (pg && !pg.hidden) renderSold();
+}
+function soldNowHtml(x) {
+  var n = soldNow(x);
+  var wait = soldFailed[x.code] ? "いまの株価を取得できませんでした" : "いまの株価を取得中…";
+  if (SOLDNOW_STYLE === "box") {
+    if (!n) return '<div class="snow num"><div class="wait">' + wait + '</div></div>';
+    return '<div class="snow num"><div><em>いまの株価</em><b>' + pyen(n.price) + '</b><i>' + whenLabel(n.time) + '</i></div>' +
+      '<div><em>売ってから</em><b class="' + signedCls(n.chg) + '">' + signedPct(n.chg) + '</b><i>' + (x.shares > 1 ? x.shares + '株で ' : '1株 ') + signedYen(n.diff) + '</i></div></div>';
+  }
+  if (SOLDNOW_STYLE === "flow") {
+    var buy = '<div><em>買値</em><b>' + pyen(x.cost) + '</b></div><span>→</span>' +
+      '<div><em>売値' + (x.tmp ? '（仮）' : '') + '</em><b>' + pyen(x.price) + '</b><i class="' + signedCls(x.price - x.cost) + '">' + signedPct(x.price / x.cost - 1) + '</i></div><span>→</span>';
+    if (!n) return '<div class="sflow num">' + buy + '<div class="now"><em>いま</em><b>—</b><i>' + (soldFailed[x.code] ? '取得できず' : '取得中…') + '</i></div></div>';
+    var d = Math.round(n.diff), v = d > 0 ? '売ったあとに上がった：持ち続けていたら <b>' + signedYen(d) + '</b>' : d < 0 ? '売ったあとに下がった：売っておいて <b>' + yen(-d) + '</b> 助かった' : '売ったときと同じ値段';
+    return '<div class="sflow num">' + buy + '<div class="now"><em>いま（' + whenLabel(n.time).replace(" 時点", "") + '）</em><b>' + pyen(n.price) + '</b><i class="' + signedCls(n.chg) + '">' + signedPct(n.chg) + '</i></div></div>' +
+      '<div class="sverdict num">' + v + '</div>';
+  }
+  if (!n) return '<span class="wait">' + wait + '</span>';
+  return '<span>いまの株価 <b>' + pyen(n.price) + '</b>（売ってから <b class="' + signedCls(n.chg) + '">' + signedPct(n.chg) + '</b>）・' + whenLabel(n.time) + '</span>';
+}
+
 function renderSold() {
   var box = $("soldBody"); if (!box) return;
   if (!SOLD.length) {
@@ -842,8 +909,9 @@ function renderSold() {
     return '<div class="sold-item"><div class="nm">' + x.name + '</div>' +
       '<div class="pv num ' + signedCls(v) + '">' + signedYen(v) + '<small>' + pct(x) + '</small></div>' +
       '<div class="mt num">' + x.code + '・' + x.shares + '株</div>' +
-      '<div class="dt num"><span>買値 <b>' + pyen(x.cost) + '</b> → 売値 <b>' + pyen(x.price) + '</b>' + (x.tmp ? '（仮）' : '') + '</span>' +
-      '<span>' + mdOf(x.soldAt) + ' に売却' + (dd ? '（' + dd + '日持った）' : '') + '</span></div>' + smemoSlot("s", x) + '</div>';
+      '<div class="dt num">' + (SOLDNOW_STYLE === "flow" ? '' : '<span>買値 <b>' + pyen(x.cost) + '</b> → 売値 <b>' + pyen(x.price) + '</b>' + (x.tmp ? '（仮）' : '') + '</span>') +
+      '<span>' + mdOf(x.soldAt) + ' に売却' + (dd ? '（' + dd + '日持った）' : '') + '</span>' + (SOLDNOW_STYLE === "line" ? soldNowHtml(x) : '') + '</div>' +
+      (SOLDNOW_STYLE === "line" ? '' : soldNowHtml(x)) + smemoSlot("s", x) + '</div>';
   }
   box.innerHTML = html;
   paintMemos(box);
@@ -1108,7 +1176,7 @@ async function fetchQuote(code, override) {
 // ===== 米国株は1ドル何円かを取ってきて、円に直して扱う =====
 var fxRate = null;   // 1ドル＝何円
 async function refreshFx() {
-  if (!HOLDINGS.some(function (h) { return h.usd; })) return;
+  if (!HOLDINGS.concat(SOLD).some(function (h) { return h.usd; })) return;
   try { fxRate = (await fetchQuote("JPY=X", { q: "interval=1d&range=5d", step: 23400 })).price; } catch (e) {}
 }
 async function getQuote(h, override) {
@@ -1664,6 +1732,7 @@ async function refresh() {
   logState.firstDone = true;
   saveLog(); renderLog();
   busy = false; renderStatus();
+  refreshSold(true);
   if (!logState.dailyDone) { logState.dailyDone = true; backfillDaily(); }
   if (refreshAgain) { refreshAgain = false; refresh(); }
 }
@@ -2358,7 +2427,7 @@ $("reload").addEventListener("click", refresh);
   function showTab(t) {
     pl.hidden = t !== "pl"; cal.hidden = t !== "cal"; byId("pageLog").hidden = t !== "log"; byId("pageTodo").hidden = t !== "todo"; byId("pageSold").hidden = t !== "sold";
     byId("tabSold").setAttribute("aria-pressed", t === "sold" ? "true" : "false");
-    if (t === "sold") renderSold();
+    if (t === "sold") { renderSold(); refreshSold(false); }
     byId("tabTodo").setAttribute("aria-pressed", t === "todo" ? "true" : "false");
     byId("tabPl").setAttribute("aria-pressed", t === "pl" ? "true" : "false");
     byId("tabCal").setAttribute("aria-pressed", t === "cal" ? "true" : "false");
