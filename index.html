@@ -289,6 +289,16 @@
   .calx .list { display: flex; flex-direction: column; gap: 16px; }
   .calx .day { display: grid; grid-template-columns: 56px 1fr; gap: 10px; align-items: start; }
   .calx .day.past { opacity: .55; }
+  .calx .pastfold, .calx .pastlines { display: flex; flex-direction: column; gap: 6px; }
+  .calx .pastbtn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 13px; color: var(--sub); cursor: pointer; }
+  .calx .pastbtn .arrow { font-size: 10px; width: 12px; flex: none; }
+  .calx .pastbtn .ttl { font-weight: 600; color: var(--ink); white-space: nowrap; }
+  .calx .pastbtn .cnt { margin-left: auto; font-size: 12px; white-space: nowrap; }
+  .calx .pastbtn .dt { font-weight: 600; color: var(--ink); white-space: nowrap; }
+  .calx .pastbtn .names { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .calx .pastlines > .cap { font-size: 12px; color: var(--sub); margin: 0 0 0 2px; }
+  .calx .pastfold .inner { margin-top: 8px; }
+  .calx .pastline .day { margin: 8px 0 6px; }
   .calx .date { position: sticky; top: 8px; text-align: center; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--series); border-radius: 0 0 10px 10px; padding: 5px 2px 7px; }
   .calx .date .m { font-size: 11px; color: var(--sub); line-height: 1.2; }
   .calx .date .d { font-size: 26px; font-weight: 700; line-height: 1.1; }
@@ -2384,15 +2394,56 @@ $("reload").addEventListener("click", refresh);
     row.appendChild(box);
     return row;
   }
+  // 過ぎた決算を小さくたたむ
+  var PAST_STYLE = "fold";   // 見せ方："fold"=上に1本にまとめてたたむ / "lines"=1日1行に縮める / "bottom"=いちばん下にまとめてたたむ
+  var pastOpen = false, pastDayOpen = {};
+  function pastBtn(open) {
+    var b = mk("button", "pastbtn");
+    b.type = "button"; b.setAttribute("aria-expanded", open ? "true" : "false");
+    b.appendChild(mk("span", "arrow", open ? "▼" : "▶"));
+    return b;
+  }
+  function pastFold(past, today) {
+    var n = past.reduce(function (a, d) { return a + d.items.length; }, 0);
+    var wrap = mk("section", "pastfold"), b = pastBtn(pastOpen);
+    b.appendChild(mk("span", "ttl", "過ぎた決算"));
+    b.appendChild(mk("span", "cnt num", past.length + "日・" + n + "社" + (pastOpen ? "　とじる" : "　ひらく")));
+    b.addEventListener("click", function () { pastOpen = !pastOpen; renderCal(); });
+    wrap.appendChild(b);
+    if (pastOpen) {
+      var inner = mk("div", "list inner");
+      past.forEach(function (d) { inner.appendChild(dayRow(d.day, d.items, today)); });
+      wrap.appendChild(inner);
+    }
+    return wrap;
+  }
+  function pastLines(past, today) {
+    var wrap = mk("section", "pastlines");
+    wrap.appendChild(mk("p", "cap", "過ぎた決算（押すとひらきます）"));
+    past.forEach(function (d) {
+      var p = parts(d.day.date), key = d.day.date, open = !!pastDayOpen[key];
+      var one = mk("div", "pastline"), b = pastBtn(open);
+      b.appendChild(mk("span", "dt num", p.m + "/" + p.d + "（" + p.w + "）"));
+      b.appendChild(mk("span", "names", d.items.map(function (c) { return c.name; }).join("・")));
+      b.addEventListener("click", function () { pastDayOpen[key] = !open; renderCal(); });
+      one.appendChild(b);
+      if (open) one.appendChild(dayRow(d.day, d.items, today));
+      wrap.appendChild(one);
+    });
+    return wrap;
+  }
   function renderCal() {
-    var list = byId("calList"), today = todayJst(), total = 0;
+    var list = byId("calList"), today = todayJst(), total = 0, past = [], coming = [];
     list.textContent = "";
     DAYS.forEach(function (day) {
       var items = day.items.filter(show);
       if (!items.length) return;
       total += items.length;
-      list.appendChild(dayRow(day, items, today));
+      ((day.date && parts(day.date).t < today) ? past : coming).push({ day: day, items: items });
     });
+    if (past.length && PAST_STYLE !== "bottom") list.appendChild(PAST_STYLE === "lines" ? pastLines(past, today) : pastFold(past, today));
+    coming.forEach(function (d) { list.appendChild(dayRow(d.day, d.items, today)); });
+    if (past.length && PAST_STYLE === "bottom") list.appendChild(pastFold(past, today));
     if (!total) list.appendChild(mk("p", "empty", mode === "fav" ? "まだ「興味あり」にした会社はありません。気になる会社のボタンを押すと、ここに集まります。" : "当てはまる会社はありません。"));
     var fc = favCount();
     byId("calCount").textContent = total + "社を表示中" + (fc ? "・興味あり " + fc + "社" : "");
