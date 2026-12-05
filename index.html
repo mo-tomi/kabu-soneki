@@ -481,12 +481,64 @@
   .tcal .tc-cell.sel { box-shadow: 0 0 0 2px var(--series); }
   .tcal .sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line); background: var(--card); }
   .tcal .sw.off { background: color-mix(in srgb, var(--sub) 16%, transparent); border-color: transparent; }
+  /* ===== 内訳（ポートフォリオ） ===== */
+  :root { --pf1: #2a78d6; --pf2: #eb6834; --pf3: #1baf7a; --pf4: #eda100; --pf5: #e87ba4; --pf6: #008300; --pf0: #8d8a80; --pft: #0b0b0b; --pf6t: #ffffff; --pfjp: #1c1b19; --pfus: #6d6a61; --pfmt: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --pf1: #3987e5; --pf2: #d95926; --pf3: #199e70; --pf4: #c98500; --pf5: #d55181; --pf6: #0ca30c; --pf0: #8d8a80; --pft: #0b0b0b; --pf6t: #0b0b0b; --pfjp: #f2f0e9; --pfus: #a29e93; --pfmt: #0b0b0b; }
+  }
+  .tabs.five button { font-size: 12px; padding: 9px 0; letter-spacing: -0.03em; }
+  .pf .pf-top { padding: 16px 18px; text-align: center; }
+  .pf .pf-top .label { font-size: 13px; color: var(--sub); }
+  .pf .pf-top .big { font-size: 34px; font-weight: 700; line-height: 1.2; }
+  .pf .pf-top .say { margin-top: 6px; font-size: 13px; color: var(--sub); }
+  .pf .pf-top .say b { color: var(--ink); }
+  .pf .pf-card { margin-top: 12px; padding: 14px 16px 12px; }
+  .pf .pf-card h2 { font-size: 14px; font-weight: 700; margin: 0 0 10px; }
+  .pf .pf-note { margin: 12px 2px 0; font-size: 11px; color: var(--sub); }
+  .pf .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  /* 大きい帯 */
+  .pf .tallbar { display: flex; gap: 2px; height: 28px; }
+  .pf .tallbar button { font: inherit; border: 0; padding: 0 0 0 6px; min-width: 0; height: 28px; border-radius: 4px; text-align: left; font-size: 12px; font-weight: 700; overflow: hidden; white-space: nowrap; cursor: pointer; }
+  .pf .tallbar button.on { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .pf .leg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; }
+  .pf .leg span { display: inline-flex; gap: 5px; align-items: center; }
+  .pf .leg b { font-weight: 600; }
+  .pf .det { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12.5px; }
+  .pf .det .ttl { font-weight: 700; display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+  .pf .det .ln { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
+  .pf .det .ln span:last-child { color: var(--sub); white-space: nowrap; }
+  /* 細い帯と一覧 */
+  .pf .thinbar { display: flex; gap: 2px; height: 8px; margin-bottom: 4px; }
+  .pf .thinbar i { display: block; height: 8px; border-radius: 4px; min-width: 2px; }
+  .pf .prow { display: grid; grid-template-columns: 14px 1fr auto auto; gap: 2px 8px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .pf .prow:first-of-type { border-top: 0; }
+  .pf .prow .nm { font-weight: 600; }
+  .pf .prow .pc { font-weight: 700; text-align: right; min-width: 44px; }
+  .pf .prow .am { color: var(--sub); text-align: right; min-width: 74px; font-size: 12px; }
+  .pf .prow .who { grid-column: 2 / -1; font-size: 11.5px; color: var(--sub); }
+  .pf .prow .sw { align-self: center; }
+  /* 大きい順の棒 */
+  .pf .rrow { display: block; width: 100%; font: inherit; color: inherit; text-align: left; background: transparent; border: 0; border-top: 1px solid var(--line); padding: 10px 0; cursor: pointer; }
+  .pf .rrow:first-of-type { border-top: 0; }
+  .pf .rrow.static { cursor: default; }
+  .pf .rrow .hd { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+  .pf .rrow .hd .nm { font-weight: 600; flex: 1; min-width: 0; }
+  .pf .rrow .hd .pc { font-weight: 700; }
+  .pf .rrow .hd .am { color: var(--sub); font-size: 12px; min-width: 70px; text-align: right; }
+  .pf .rrow .hd .ar { color: var(--sub); font-size: 10px; width: 10px; }
+  .pf .rrow .track { margin-top: 6px; height: 12px; border-radius: 4px; background: color-mix(in srgb, var(--series) 14%, transparent); overflow: hidden; }
+  .pf .rrow .track i { display: block; height: 12px; background: var(--series); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .pf .rrow .who { margin-top: 5px; font-size: 11.5px; color: var(--sub); }
+  .pf .rsub { padding: 0 0 8px 10px; font-size: 12.5px; }
+  .pf .rsub .ln { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
+  .pf .rsub .ln span:last-child { color: var(--sub); white-space: nowrap; }
 </style>
 </head>
 <body>
 <main>
   <div id="tabs" class="tabs" role="group" aria-label="画面の切り替え" hidden>
     <button type="button" id="tabPl" aria-pressed="true">損益</button>
+    <button type="button" id="tabPf" aria-pressed="false" hidden>内訳</button>
     <button type="button" id="tabCal" aria-pressed="false">カレンダー</button>
     <button type="button" id="tabLog" aria-pressed="false" hidden>記録</button>
     <button type="button" id="tabTodo" aria-pressed="false" hidden>やること</button>
@@ -664,6 +716,11 @@
       <p>株価の出典：Yahoo!ファイナンスの株価データ。日付と決算の種類の出典：<a href="https://www.traders.co.jp/market_jp/earnings_calendar/all/all_ex_etf/1">トレーダーズ・ウェブ 決算発表スケジュール</a>、<a href="https://www.itoen.co.jp/ir/schedule/">伊藤園 IRカレンダー</a>。</p>
       <p>予定の一覧で、売買をすすめるものではありません。</p>
     </div>
+  </section>
+
+  <section id="pagePf" class="pf" hidden>
+    <h1>内訳（ポートフォリオ）</h1>
+    <div id="pfBody"></div>
   </section>
 
   <section id="pageSold" hidden>
@@ -853,6 +910,141 @@ function soldChart(list) {
     '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="利確した損益の推移。累計 ' + signedYen(last.c) + '">' + g + '</svg></section>';
 }
 // ===== 換金済の銘柄の「いまの株価」と、売ってからの値動き =====
+// ===== 内訳（ポートフォリオ）：日本株と外国株、業界ごとの割合。いまの評価額（株価×株数）で計算する =====
+var PF_STYLE = "list";   // 見せ方："tall"=大きい帯 / "list"=細い帯と一覧 / "rank"=大きい順の棒
+// 業界。色は業界ごとに固定（順番が変わっても同じ色）。保有株の sector がここの id
+var SECTORS = [
+  { id: "semi",    name: "半導体",           n: 1 },
+  { id: "ai",      name: "AI・ネット",       n: 2 },
+  { id: "tel",     name: "通信",             n: 3 },
+  { id: "trans",   name: "鉄道・航空",       n: 4 },
+  { id: "rental",  name: "建設機械レンタル", n: 5 },
+  { id: "welfare", name: "福祉・教育",       n: 6 }
+];
+var pfPick = null;   // 押して開いている業界
+function pfEl(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function pfPct(v, total) { return total > 0 ? Math.round(v / total * 100) + "%" : "—"; }
+function pfData() {
+  var total = 0, live = 0, items = HOLDINGS.map(function (h) {
+    var q = quotes[h.code], ok = !!q && typeof q.price === "number";
+    var v = (ok ? q.price : h.cost) * h.shares;
+    total += v; if (ok) live++;
+    return { h: h, v: v };
+  });
+  function group(defs, keyOf) {
+    var gs = defs.map(function (d) { return { id: d.id, name: d.name, color: d.color, tcolor: d.tcolor, v: 0, items: [] }; });
+    items.forEach(function (it) {
+      var k = keyOf(it.h), g = null;
+      gs.forEach(function (x) { if (x.id === k) g = x; });
+      if (!g) { g = gs[gs.length - 1]; if (g.id !== "other") { g = { id: "other", name: "その他", color: "var(--pf0)", tcolor: "#ffffff", v: 0, items: [] }; gs.push(g); } }
+      g.v += it.v; g.items.push(it);
+    });
+    gs = gs.filter(function (g) { return g.v > 0; });
+    gs.forEach(function (g) { g.items.sort(function (a, b) { return b.v - a.v; }); });
+    return gs;
+  }
+  var sectors = group(SECTORS.map(function (s) { return { id: s.id, name: s.name, color: "var(--pf" + s.n + ")", tcolor: s.n === 6 ? "var(--pf6t)" : "var(--pft)" }; }), function (h) { return h.sector; });
+  var markets = group([{ id: "jp", name: "日本株", color: "var(--pfjp)", tcolor: "var(--pfmt)" }, { id: "us", name: "外国株", color: "var(--pfus)", tcolor: "var(--pfmt)" }], function (h) { return h.usd ? "us" : "jp"; });
+  return { total: total, live: live, sectors: sectors, markets: markets };
+}
+function pfSw(g) { var s = pfEl("i", "sw"); s.style.background = g.color; return s; }
+function pfNames(g) { return g.items.map(function (it) { return it.h.name; }).join("・"); }
+function pfHoldLines(g, total, cls) {
+  var box = pfEl("div", cls);
+  g.items.forEach(function (it) {
+    var ln = pfEl("div", "ln");
+    ln.appendChild(pfEl("span", "", it.h.name));
+    ln.appendChild(pfEl("span", "num", yen(it.v) + "（" + pfPct(it.v, total) + "）"));
+    box.appendChild(ln);
+  });
+  return box;
+}
+// 大きい帯：1本の帯を割合で区切り、割合を帯の中に書く
+function pfTall(gs, total, pickable) {
+  var wrap = pfEl("div", ""), bar = pfEl("div", "tallbar"), leg = pfEl("div", "leg");
+  bar.setAttribute("role", "group");
+  gs.forEach(function (g) {
+    var share = g.v / total, b = pfEl("button", pickable && pfPick === g.id ? "on" : "");
+    b.type = "button"; b.style.flex = share + " 1 0"; b.style.background = g.color; b.style.color = g.tcolor;
+    var fits = share >= 0.1;
+    if (fits) b.textContent = pfPct(g.v, total); else b.style.padding = "0";
+    b.setAttribute("aria-label", g.name + " " + yen(g.v) + " " + pfPct(g.v, total));
+    if (pickable) b.addEventListener("click", function () { pfPick = pfPick === g.id ? null : g.id; renderPf(); });
+    else b.style.cursor = "default";
+    bar.appendChild(b);
+    var l = pfEl("span", ""); l.appendChild(pfSw(g)); l.appendChild(document.createTextNode(g.name));
+    if (!fits) l.appendChild(pfEl("b", "num", pfPct(g.v, total)));
+    leg.appendChild(l);
+  });
+  wrap.appendChild(bar); wrap.appendChild(leg);
+  return wrap;
+}
+function pfDetail(g, total) {
+  var d = pfEl("div", "det"), t = pfEl("div", "ttl");
+  t.appendChild(pfSw(g)); t.appendChild(document.createTextNode(g.name + "　" + yen(g.v) + "（" + pfPct(g.v, total) + "）"));
+  d.appendChild(t); d.appendChild(pfHoldLines(g, total, ""));
+  return d;
+}
+// 細い帯と一覧：帯は目安、数字は下の一覧で読む
+function pfList(gs, total, withNames) {
+  var wrap = pfEl("div", ""), bar = pfEl("div", "thinbar");
+  gs.forEach(function (g) { var i = pfEl("i", ""); i.style.flex = (g.v / total) + " 1 0"; i.style.background = g.color; bar.appendChild(i); });
+  wrap.appendChild(bar);
+  gs.forEach(function (g) {
+    var r = pfEl("div", "prow");
+    r.appendChild(pfSw(g)); r.appendChild(pfEl("span", "nm", g.name));
+    r.appendChild(pfEl("span", "pc num", pfPct(g.v, total))); r.appendChild(pfEl("span", "am num", yen(g.v)));
+    if (withNames) r.appendChild(pfEl("span", "who", pfNames(g)));
+    wrap.appendChild(r);
+  });
+  return wrap;
+}
+// 大きい順の棒：大きいものから並べ、棒の長さで比べる。押すと中の銘柄が開く
+function pfRank(gs, total, pickable) {
+  var wrap = pfEl("div", ""), sorted = gs.slice().sort(function (a, b) { return b.v - a.v; });
+  sorted.forEach(function (g) {
+    var open = pickable && pfPick === g.id, r = pfEl(pickable ? "button" : "div", "rrow" + (pickable ? "" : " static"));
+    if (pickable) { r.type = "button"; r.setAttribute("aria-expanded", open ? "true" : "false"); r.addEventListener("click", function () { pfPick = open ? null : g.id; renderPf(); }); }
+    var hd = pfEl("div", "hd");
+    if (pickable) hd.appendChild(pfEl("span", "ar", open ? "▼" : "▶"));
+    hd.appendChild(pfEl("span", "nm", g.name)); hd.appendChild(pfEl("span", "pc num", pfPct(g.v, total))); hd.appendChild(pfEl("span", "am num", yen(g.v)));
+    r.appendChild(hd);
+    var tr = pfEl("div", "track"), fill = pfEl("i", ""); fill.style.width = (g.v / total * 100) + "%"; tr.appendChild(fill); r.appendChild(tr);
+    if (pickable && !open) r.appendChild(pfEl("div", "who", pfNames(g)));
+    wrap.appendChild(r);
+    if (open) wrap.appendChild(pfHoldLines(g, total, "rsub"));
+  });
+  return wrap;
+}
+function renderPf() {
+  var box = $("pfBody"); if (!box) return;
+  var d = pfData();
+  box.textContent = "";
+  if (!HOLDINGS.length || !(d.total > 0)) { box.appendChild(pfEl("section", "card pf-card", "いま持っている株はありません。")); return; }
+  var top = pfEl("section", "card pf-top");
+  top.appendChild(pfEl("div", "label", "いまの評価額（株価×株数の合計）"));
+  top.appendChild(pfEl("div", "big", yen(d.total)));
+  var big = d.sectors.slice().sort(function (a, b) { return b.v - a.v; })[0], say = pfEl("div", "say");
+  say.appendChild(document.createTextNode("いちばん大きい業界は "));
+  say.appendChild(pfEl("b", "", big.name + " " + pfPct(big.v, d.total)));
+  top.appendChild(say); box.appendChild(top);
+  var c1 = pfEl("section", "card pf-card"), c2 = pfEl("section", "card pf-card");
+  c1.appendChild(pfEl("h2", "", "日本株と外国株")); c2.appendChild(pfEl("h2", "", "業界別"));
+  if (PF_STYLE === "tall") {
+    c1.appendChild(pfTall(d.markets, d.total, false)); c2.appendChild(pfTall(d.sectors, d.total, true));
+    var pg = null; d.sectors.forEach(function (g) { if (g.id === pfPick) pg = g; });
+    if (pg) c2.appendChild(pfDetail(pg, d.total));
+  } else if (PF_STYLE === "list") {
+    c1.appendChild(pfList(d.markets, d.total, false)); c2.appendChild(pfList(d.sectors, d.total, true));
+  } else {
+    c1.appendChild(pfRank(d.markets, d.total, false)); c2.appendChild(pfRank(d.sectors, d.total, true));
+  }
+  box.appendChild(c1); box.appendChild(c2);
+  var note = "割合は、いまの評価額で計算しています。" + (d.live < HOLDINGS.length ? "株価を取れていない銘柄は、買値で計算しています。" : "") +
+    (PF_STYLE === "tall" ? "業界の帯を押すと、中の銘柄が出ます。" : PF_STYLE === "rank" ? "業界の行を押すと、中の銘柄が出ます。" : "");
+  box.appendChild(pfEl("p", "pf-note", note));
+}
+
 var SOLDNOW_STYLE = "box";   // 見せ方："line"=1行で書く / "box"=2つの箱 / "flow"=買値→売値→いま の流れ
 var soldQuotes = {}, soldFailed = {}, soldBusy = false, soldLast = 0;
 function soldNow(x) {
@@ -1506,6 +1698,7 @@ function renderSortUI() {
 }
 
 function render() {
+  var pfPage = $("pagePf"); if (pfPage && !pfPage.hidden) renderPf();
   var totalCost = 0, totalValue = 0, have = 0, oldest = null, anyHit = false;
   for (var i = 0; i < HOLDINGS.length; i++) {
     var h = HOLDINGS[i], q = quotes[h.code], row = $("row-" + h.code);
@@ -2792,6 +2985,9 @@ $("reload").addEventListener("click", refresh);
     pl.hidden = t !== "pl"; cal.hidden = t !== "cal"; byId("pageLog").hidden = t !== "log"; byId("pageTodo").hidden = t !== "todo"; byId("pageSold").hidden = t !== "sold";
     byId("tabSold").setAttribute("aria-pressed", t === "sold" ? "true" : "false");
     if (t === "sold") { renderSold(); refreshSold(false); }
+    byId("pagePf").hidden = t !== "pf";
+    byId("tabPf").setAttribute("aria-pressed", t === "pf" ? "true" : "false");
+    if (t === "pf") renderPf();
     byId("tabTodo").setAttribute("aria-pressed", t === "todo" ? "true" : "false");
     byId("tabPl").setAttribute("aria-pressed", t === "pl" ? "true" : "false");
     byId("tabCal").setAttribute("aria-pressed", t === "cal" ? "true" : "false");
@@ -2809,10 +3005,12 @@ $("reload").addEventListener("click", refresh);
     if (TODO_STYLE === "tab") { tabs.classList.add("three"); byId("tabTodo").hidden = false; byId("tabTodo").addEventListener("click", function () { showTab("todo"); }); }
     tabs.classList.add(TODO_STYLE === "tab" ? "four" : "three");
     byId("tabSold").hidden = false; byId("tabSold").addEventListener("click", function () { showTab("sold"); });
+    byId("tabPf").hidden = false; byId("tabPf").addEventListener("click", function () { showTab("pf"); });
+    tabs.classList.remove("four"); tabs.classList.add("five");
     var saved = "pl";
     try {
       var st = localStorage.getItem("kabuTab");
-      if (st === "cal" || (st === "log" && LOG_STYLE === "tab") || (st === "todo" && TODO_STYLE === "tab") || st === "sold") saved = st;
+      if (st === "cal" || (st === "log" && LOG_STYLE === "tab") || (st === "todo" && TODO_STYLE === "tab") || st === "sold" || st === "pf") saved = st;
     } catch (e) {}
     showTab(saved);
   } else if (LAYOUT === "stack") {
