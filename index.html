@@ -578,6 +578,38 @@
   .watch .w-form .btns button { font: inherit; font-size: 14px; min-height: 42px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
   .watch .w-form .btns .ok { background: var(--ink); color: var(--card); border-color: var(--ink); font-weight: 600; flex: 1; }
   .watch .w-err { font-size: 12px; color: var(--up); }
+  /* ===== 日記 ===== */
+  .diary .d-lead { margin: 0 2px 12px; font-size: 12px; color: var(--sub); }
+  .diary .d-card { padding: 16px 18px; margin-top: 12px; }
+  .diary .d-date { font-size: 12px; color: var(--sub); }
+  .diary .d-title { font-size: 18px; font-weight: 700; margin: 2px 0 10px; line-height: 1.4; }
+  .diary .d-card p { margin: 10px 0 0; font-size: 14.5px; line-height: 1.75; white-space: pre-wrap; }
+  .diary .d-card ul { margin: 8px 0 0; padding: 10px 12px 10px 28px; font-size: 13.5px; line-height: 1.7; border-radius: 10px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+  .diary .d-card ul small { color: var(--sub); font-size: 11.5px; }
+  .diary .d-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; font-size: 11px; color: var(--sub); }
+  .diary .d-del { font: inherit; font-size: 12px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--sub); cursor: pointer; }
+  .diary .d-add { font: inherit; font-size: 14px; font-weight: 600; width: 100%; min-height: 44px; border: 1px dashed var(--sub); border-radius: 12px; background: transparent; color: var(--ink); cursor: pointer; }
+  .diary .d-form { padding: 14px 16px; display: grid; gap: 10px; }
+  .diary .d-form label { display: grid; gap: 4px; font-size: 12px; color: var(--sub); }
+  .diary .d-form input, .diary .d-form textarea { font: inherit; font-size: 16px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; }
+  .diary .d-form textarea { min-height: 180px; resize: vertical; line-height: 1.6; }
+  .diary .d-form .btns { display: flex; gap: 8px; }
+  .diary .d-form .btns button { font: inherit; font-size: 14px; min-height: 42px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  .diary .d-form .btns .ok { background: var(--ink); color: var(--card); border-color: var(--ink); font-weight: 600; flex: 1; }
+  .diary .d-err { font-size: 12px; color: var(--up); }
+  /* タブが7つになったときの並べ方 */
+  .tabs.rows2 { flex-wrap: wrap; border-radius: 24px; }
+  .tabs.rows2 button { flex: 1 0 24%; font-size: 13px; padding: 9px 4px; }
+  .tabs.scroll { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tabs.scroll::-webkit-scrollbar { display: none; }
+  .tabs.scroll button { flex: none; font-size: 13.5px; padding: 9px 14px; }
+  .tabwrap { position: relative; }
+  .tabwrap.fade::after { content: "›"; position: absolute; right: 1px; top: 1px; bottom: 15px; width: 34px; display: flex; align-items: center; justify-content: flex-end; padding-right: 10px; font-size: 18px; color: var(--sub); border-radius: 0 999px 999px 0; background: linear-gradient(90deg, transparent, var(--card) 55%); pointer-events: none; }
+  .tabs.more button { font-size: 12.5px; padding: 9px 2px; letter-spacing: -0.02em; }
+  .tabmenu { position: absolute; right: 0; top: calc(100% - 8px); z-index: 20; min-width: 150px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: 0 8px 24px rgba(0,0,0,.14); display: grid; gap: 2px; }
+  .tabmenu[hidden] { display: none; }
+  .tabmenu button { font: inherit; font-size: 14px; text-align: left; padding: 11px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); cursor: pointer; }
+  .tabmenu button[aria-pressed="true"] { background: var(--ink); color: var(--card); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -590,6 +622,7 @@
     <button type="button" id="tabTodo" aria-pressed="false" hidden>やること</button>
     <button type="button" id="tabSold" aria-pressed="false" hidden>換金済</button>
     <button type="button" id="tabWatch" aria-pressed="false" hidden>気になる</button>
+    <button type="button" id="tabDiary" aria-pressed="false" hidden>日記</button>
   </div>
 
   <div id="pagePl">
@@ -778,6 +811,11 @@
   <section id="pageWatch" class="watch" hidden>
     <h1>気になっている株リスト</h1>
     <div id="watchBody"></div>
+  </section>
+
+  <section id="pageDiary" class="diary" hidden>
+    <h1>日記</h1>
+    <div id="diaryBody"></div>
   </section>
 
   <section id="pageTodo" hidden>
@@ -1015,6 +1053,80 @@ function soldChart(list) {
     (SOLDCHART_STYLE === "dates" ? '<div class="sc-pick" id="scPick">' + soldPickHtml(pts[pickI]) + '</div><p class="sc-hint">棒を押すと、その回の銘柄と金額が出ます。</p>' : '') + '</section>';
 }
 // ===== 換金済の銘柄の「いまの株価」と、売ってからの値動き =====
+// ===== 日記 =====
+// Claudeが書いた分は DIARY（どの端末でも見える）。このページで自分で書いた分は、この端末のブラウザに保存する
+var DIARY_KEY = "kabuDiary.v1";
+var diaryFormOpen = false, diaryErr = "";
+function diaryLocal() { try { var a = JSON.parse(localStorage.getItem(DIARY_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function diarySave(a) { try { localStorage.setItem(DIARY_KEY, JSON.stringify(a)); return true; } catch (e) { return false; } }
+function diaryAll() {
+  var loc = diaryLocal().map(function (x) { x.local = true; return x; });
+  return DIARY.concat(loc).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+}
+function diaryDate(iso) {
+  var q = String(iso).split("-"); if (q.length !== 3) return String(iso);
+  var d = new Date(Date.UTC(+q[0], +q[1] - 1, +q[2]));
+  return (+q[0]) + "年" + (+q[1]) + "月" + (+q[2]) + "日（" + ["日", "月", "火", "水", "木", "金", "土"][d.getUTCDay()] + "）";
+}
+function diaryCard(x) {
+  var c = pfEl("article", "card d-card");
+  c.appendChild(pfEl("div", "d-date num", diaryDate(x.date)));
+  c.appendChild(pfEl("h2", "d-title", x.title || "（タイトルなし）"));
+  (x.blocks || []).forEach(function (b) {
+    if (b.list) {
+      var ul = pfEl("ul", "");
+      b.list.forEach(function (t) {
+        var li = pfEl("li", "");
+        if (x.local) li.textContent = t; else li.innerHTML = t;   // Claudeが書いた分だけ、小さい文字（small）を使える
+        ul.appendChild(li);
+      });
+      c.appendChild(ul);
+    } else if (b.p) c.appendChild(pfEl("p", "", b.p));
+  });
+  if (x.local) {
+    var ft = pfEl("div", "d-foot"); ft.appendChild(pfEl("span", "", "この端末だけに保存"));
+    var del = pfEl("button", "d-del", "消す"); del.type = "button";
+    del.addEventListener("click", function () {
+      if (del.getAttribute("data-sure") !== "1") { del.setAttribute("data-sure", "1"); del.textContent = "もう一度押すと消えます"; return; }
+      diarySave(diaryLocal().filter(function (y) { return y.id !== x.id; })); renderDiary();
+    });
+    ft.appendChild(del); c.appendChild(ft);
+  }
+  return c;
+}
+function diaryForm() {
+  var f = pfEl("form", "card d-form"), today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  function field(label, el) { var l = pfEl("label", "", label); l.appendChild(el); return l; }
+  var date = document.createElement("input"), title = document.createElement("input"), body = document.createElement("textarea");
+  date.type = "date"; date.value = today; title.type = "text"; title.placeholder = "例：株を始めて1か月";
+  body.placeholder = "思ったことを自由に。1行あけると段落が分かれます";
+  f.appendChild(field("日付", date)); f.appendChild(field("タイトル", title)); f.appendChild(field("本文", body));
+  if (diaryErr) f.appendChild(pfEl("div", "d-err", diaryErr));
+  var btns = pfEl("div", "btns"), ok = pfEl("button", "ok", "日記を保存する"), no = pfEl("button", "", "やめる");
+  ok.type = "submit"; no.type = "button";
+  no.addEventListener("click", function () { diaryFormOpen = false; diaryErr = ""; renderDiary(); });
+  btns.appendChild(ok); btns.appendChild(no); f.appendChild(btns);
+  f.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var paras = body.value.split(/\n\s*\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!title.value.trim() && !paras.length) { diaryErr = "タイトルか本文を書いてください。"; renderDiary(); return; }
+    var a = diaryLocal();
+    a.push({ id: "d" + Date.now(), date: date.value || today, title: title.value.trim(), blocks: paras.map(function (t) { return { p: t }; }) });
+    if (!diarySave(a)) { diaryErr = "保存できませんでした（ブラウザの保存がいっぱいか、オフになっています）。"; renderDiary(); return; }
+    diaryFormOpen = false; diaryErr = ""; renderDiary();
+  });
+  return f;
+}
+function renderDiary() {
+  var box = $("diaryBody"); if (!box) return;
+  var list = diaryAll();
+  box.textContent = "";
+  box.appendChild(pfEl("p", "d-lead", "株のことで考えたこと、決めたルール、ふり返りを残しておくページです。新しい日記が上に並びます。Claudeに「日記に書いて」と言うと、どの端末でも見える形で残します。"));
+  if (diaryFormOpen) box.appendChild(diaryForm());
+  else { var add = pfEl("button", "d-add", "＋ 日記を書く"); add.type = "button"; add.addEventListener("click", function () { diaryFormOpen = true; renderDiary(); }); box.appendChild(add); }
+  if (!list.length) box.appendChild(pfEl("section", "card d-card", "まだ日記はありません。"));
+  list.forEach(function (x) { box.appendChild(diaryCard(x)); });
+}
 // ===== 気になっている株リスト =====
 // Claudeが足した分は WATCH（どの端末でも見える）。このページの「追加する」で書いた分は、この端末のブラウザに保存する
 var WATCH_KEY = "kabuWatch.v1";
@@ -3202,10 +3314,14 @@ $("reload").addEventListener("click", refresh);
 
   // 並べ方
   var tabs = byId("tabs"), pl = byId("pagePl"), cal = byId("cal"), next = byId("nextCard");
+  var tabsAfterShow = null;
   function showTab(t) {
     pl.hidden = t !== "pl"; cal.hidden = t !== "cal"; byId("pageLog").hidden = t !== "log"; byId("pageTodo").hidden = t !== "todo"; byId("pageSold").hidden = t !== "sold";
     byId("tabSold").setAttribute("aria-pressed", t === "sold" ? "true" : "false");
     if (t === "sold") { renderSold(); refreshSold(false); }
+    byId("pageDiary").hidden = t !== "diary";
+    byId("tabDiary").setAttribute("aria-pressed", t === "diary" ? "true" : "false");
+    if (t === "diary") renderDiary();
     byId("pageWatch").hidden = t !== "watch";
     byId("tabWatch").setAttribute("aria-pressed", t === "watch" ? "true" : "false");
     if (t === "watch") renderWatch();
@@ -3220,6 +3336,7 @@ $("reload").addEventListener("click", refresh);
     if (t === "cal") renderTcal();   // 日付が変わっていても今日の枠が合うように描き直す
     try { localStorage.setItem("kabuTab", t); } catch (e) {}
     if (t === "pl") window.dispatchEvent(new Event("resize"));   // グラフの幅を測り直す
+    if (tabsAfterShow) tabsAfterShow(t);
   }
   if (LAYOUT === "tabs") {
     tabs.hidden = false;
@@ -3232,10 +3349,36 @@ $("reload").addEventListener("click", refresh);
     byId("tabPf").hidden = false; byId("tabPf").addEventListener("click", function () { showTab("pf"); });
     byId("tabWatch").hidden = false; byId("tabWatch").addEventListener("click", function () { showTab("watch"); });
     tabs.classList.remove("four"); tabs.classList.add("six");
+    byId("tabDiary").hidden = false; byId("tabDiary").addEventListener("click", function () { showTab("diary"); });
+    // タブが7つ：並べ方
+    var TABS_STYLE = "rows2";   // "rows2"=2段 / "scroll"=1段で横に動かす / "more"=5つ＋「その他」
+    tabs.classList.remove("four"); tabs.classList.remove("six");
+    if (TABS_STYLE === "rows2") tabs.classList.add("rows2");
+    else if (TABS_STYLE === "scroll") {
+      tabs.classList.add("scroll");
+      var tw = document.createElement("div"); tw.className = "tabwrap fade"; tabs.parentNode.insertBefore(tw, tabs); tw.appendChild(tabs);
+      tabs.addEventListener("scroll", function () { tw.classList.toggle("fade", tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 8); });
+      tabsAfterShow = function (t) { var b = tabs.querySelector('button[aria-pressed="true"]'); if (b) tabs.scrollLeft = b.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - b.offsetWidth) / 2; tw.classList.toggle("fade", tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 8); };
+      window.addEventListener("resize", function () { tabsAfterShow(); });
+    } else {
+      tabs.classList.add("more");
+      var tw2 = document.createElement("div"); tw2.className = "tabwrap"; tabs.parentNode.insertBefore(tw2, tabs); tw2.appendChild(tabs);
+      var menu = document.createElement("div"); menu.className = "tabmenu"; menu.hidden = true; tw2.appendChild(menu);
+      var moreBtn = document.createElement("button"); moreBtn.type = "button"; moreBtn.id = "tabMore"; moreBtn.setAttribute("aria-pressed", "false"); moreBtn.setAttribute("aria-expanded", "false");
+      tabs.appendChild(moreBtn);
+      [byId("tabWatch"), byId("tabDiary")].forEach(function (b) { menu.appendChild(b); b.addEventListener("click", function () { menu.hidden = true; moreBtn.setAttribute("aria-expanded", "false"); }); });
+      moreBtn.addEventListener("click", function () { menu.hidden = !menu.hidden; moreBtn.setAttribute("aria-expanded", menu.hidden ? "false" : "true"); });
+      tabsAfterShow = function (t) {
+        var inMore = t === "watch" || t === "diary";
+        moreBtn.textContent = (t === "watch" ? "気になる" : t === "diary" ? "日記" : "その他") + " ▾";
+        moreBtn.setAttribute("aria-pressed", inMore ? "true" : "false");
+      };
+      tabsAfterShow("pl");
+    }
     var saved = "pl";
     try {
       var st = localStorage.getItem("kabuTab");
-      if (st === "cal" || (st === "log" && LOG_STYLE === "tab") || (st === "todo" && TODO_STYLE === "tab") || st === "sold" || st === "pf" || st === "watch") saved = st;
+      if (st === "cal" || (st === "log" && LOG_STYLE === "tab") || (st === "todo" && TODO_STYLE === "tab") || st === "sold" || st === "pf" || st === "watch" || st === "diary") saved = st;
     } catch (e) {}
     showTab(saved);
   } else if (LAYOUT === "stack") {
