@@ -271,6 +271,22 @@
   .sold-chart .cl { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
   .sold-chart .cd { fill: var(--ink); stroke: var(--card); stroke-width: 2; }
   .sold-chart .cv { font-size: 11px; font-weight: 700; fill: var(--ink); }
+  .sold-chart .sx.s { font-size: 10px; }
+  .sold-chart .brk { stroke: var(--sub); stroke-width: 1; fill: none; }
+  .sold-chart .sb { cursor: pointer; }
+  .sold-chart .sb.on .hit { fill: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .sold-chart .sc-pick { margin: 4px 4px 2px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 5%, transparent); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 2px 12px; }
+  .sold-chart .sc-pick b { font-weight: 700; }
+  .sold-chart .sc-hint { margin: 4px 4px 0; font-size: 11px; color: var(--sub); }
+  .sold-chart .hrow { display: grid; grid-template-columns: 40px 1fr auto; gap: 2px 8px; align-items: baseline; padding: 7px 4px; border-top: 1px solid var(--line); font-size: 12.5px; }
+  .sold-chart .hrow:first-of-type { border-top: 0; }
+  .sold-chart .hrow .dt { color: var(--sub); font-size: 11px; }
+  .sold-chart .hrow .nm { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sold-chart .hrow .pv { font-weight: 700; text-align: right; }
+  .sold-chart .hrow .tr { grid-column: 2 / 3; position: relative; height: 10px; }
+  .sold-chart .hrow .tr i { position: absolute; top: 0; height: 10px; border-radius: 3px; min-width: 2px; }
+  .sold-chart .hrow .tr u { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--sub); opacity: .5; }
+  .sold-chart .hrow .cm { color: var(--sub); font-size: 11px; text-align: right; white-space: nowrap; }
   .sold-chart .cv.r { text-anchor: end; }
   .tabs button[aria-pressed="true"] { background: var(--ink); color: var(--card); font-weight: 600; }
   .tabs button:focus-visible, .calx .chip:focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
@@ -874,10 +890,48 @@ function soldDays(x) {
 function signedCls(v) { return v > 0 ? "up" : v < 0 ? "down" : "flat"; }
 function mdOf(iso) { var d = new Date(iso); return (d.getMonth() + 1) + "/" + d.getDate(); }
 // 利確のグラフ：1回ごとの損益（棒）と、そこまでの累計（線）。どちらも円なので軸は1本
+var SOLDCHART_STYLE = "dates";   // 下の文字の見せ方："dates"=日付だけ（棒を押すと名前） / "stagger"=名前を2段に互い違い / "rows"=横向きの棒で1件1行
+var soldPick = null;   // 押して選んでいる棒（何番目か）。null なら最後の1件
+function soldShort(x) { return x.name.replace(/HD$|ホールディングス$|グループ$|インターネット$|研究所$/, "").slice(0, 6); }
+function soldPickHtml(p) {
+  return '<span><b>' + p.x.name + '</b></span><span>' + mdOf(p.x.soldAt) + ' 売却・' + p.x.shares + '株</span>' +
+    '<span>損益 <b class="num ' + signedCls(p.v) + '">' + signedYen(p.v) + '</b></span><span>累計 <b class="num">' + signedYen(p.c) + '</b></span>';
+}
+var soldPts = [];
+document.addEventListener("click", function (ev) {
+  var g = ev.target && ev.target.closest ? ev.target.closest(".sold-chart .sb") : null;
+  if (!g) return;
+  var i = +g.getAttribute("data-i"), box = document.getElementById("scPick");
+  if (!box || !soldPts[i]) return;
+  soldPick = i;
+  box.innerHTML = soldPickHtml(soldPts[i]);
+  var all = document.querySelectorAll(".sold-chart .sb");
+  for (var k = 0; k < all.length; k++) all[k].setAttribute("class", "sb" + (k === i ? " on" : ""));
+});
+// 横向きの棒：1件1行。名前を全部読めて、件数が増えても重ならない
+function soldRows(pts) {
+  var mn = 0, mx = 0;
+  pts.forEach(function (p) { mn = Math.min(mn, p.v); mx = Math.max(mx, p.v); });
+  var span = (mx - mn) || 1, zero = (0 - mn) / span * 100, h = '';
+  pts.forEach(function (p) {
+    var w = Math.abs(p.v) / span * 100, left = p.v >= 0 ? zero : zero - w;
+    h += '<div class="hrow"><span class="dt num">' + mdOf(p.x.soldAt) + '</span><span class="nm">' + p.x.name + '</span>' +
+      '<span class="pv num ' + signedCls(p.v) + '">' + signedYen(p.v) + '</span>' +
+      '<span></span><span class="tr"><u style="left:' + zero.toFixed(1) + '%"></u><i style="left:' + left.toFixed(1) + '%;width:' + w.toFixed(1) + '%;background:var(--' + (p.v >= 0 ? 'up' : 'down') + ')"></i></span>' +
+      '<span class="cm num">累計 ' + signedYen(p.c) + '</span></div>';
+  });
+  return h;
+}
 function soldChart(list) {
   var xs = list.slice().sort(function (a, b) { return new Date(a.soldAt) - new Date(b.soldAt); });
   var run = 0, pts = xs.map(function (x) { var v = soldPl(x); run += v; return { x: x, v: v, c: run }; });
-  var W = 360, H = 210, L = 46, R = 10, T = 14, B = 42;
+  soldPts = pts;
+  if (SOLDCHART_STYLE === "rows") {
+    return '<section class="card sold-chart"><div class="sc-head"><h2>利確の推移</h2>' +
+      '<div class="sc-key"><span>古い順・累計 ' + signedYen(run) + '</span></div></div>' + soldRows(pts) + '</section>';
+  }
+  var W = 360, H = SOLDCHART_STYLE === "stagger" ? 224 : 196, L = 46, R = 10, T = 14, B = SOLDCHART_STYLE === "stagger" ? 56 : 28;
+  var pickI = soldPick !== null && pts[soldPick] ? soldPick : pts.length - 1;
   var vals = [0]; pts.forEach(function (p) { vals.push(p.v, p.c); });
   var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
   if (mx === mn) mx = mn + 1;
@@ -895,11 +949,25 @@ function soldChart(list) {
   pts.forEach(function (p, i) {
     var top = Math.min(Y(p.v), Y(0)), h = Math.max(1, Math.abs(Y(p.v) - Y(0)));
     var tip = p.x.name + '　' + mdOf(p.x.soldAt) + ' 売却\n損益 ' + signedYen(p.v) + '・累計 ' + signedYen(p.c);
-    g += '<g class="sb"><title>' + tip + '</title><rect x="' + (X(i) - slot / 2).toFixed(1) + '" y="' + T + '" width="' + slot.toFixed(1) + '" height="' + (H - T - B) + '" class="hit"/>' +
-      '<rect x="' + (X(i) - bw / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3" class="' + (p.v >= 0 ? 'bu' : 'bd') + '"/></g>' +
-      '<text x="' + X(i).toFixed(1) + '" y="' + (H - B + 15) + '" class="sx">' + p.x.name.replace(/HD$|ホールディングス$/, "").slice(0, 7) + '</text>' +
-      '<text x="' + X(i).toFixed(1) + '" y="' + (H - B + 29) + '" class="sx m">' + mdOf(p.x.soldAt) + '</text>';
+    g += '<g class="sb' + (SOLDCHART_STYLE === "dates" && i === pickI ? ' on' : '') + '" data-i="' + i + '"><title>' + tip + '</title><rect x="' + (X(i) - slot / 2).toFixed(1) + '" y="' + T + '" width="' + slot.toFixed(1) + '" height="' + (H - T - B) + '" class="hit"/>' +
+      '<rect x="' + (X(i) - bw / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3" class="' + (p.v >= 0 ? 'bu' : 'bd') + '"/></g>';
+    if (SOLDCHART_STYLE === "stagger") {
+      // 日付は1段、名前は2段に互い違い（となりと重ならない）
+      g += '<text x="' + X(i).toFixed(1) + '" y="' + (H - B + 14) + '" class="sx m">' + mdOf(p.x.soldAt) + '</text>' +
+        '<text x="' + X(i).toFixed(1) + '" y="' + (H - B + (i % 2 ? 42 : 28)) + '" class="sx s">' + soldShort(p.x) + '</text>';
+    }
   });
+  if (SOLDCHART_STYLE === "dates") {
+    // 同じ日に売ったものは、日付を1つにまとめる
+    for (var a = 0; a < n; ) {
+      var b2 = a;
+      while (b2 + 1 < n && mdOf(pts[b2 + 1].x.soldAt) === mdOf(pts[a].x.soldAt)) b2++;
+      var xa = X(a) - bw / 2, xb = X(b2) + bw / 2, yb = H - B + 5;
+      if (b2 > a) g += '<path d="M' + xa.toFixed(1) + ' ' + yb + 'v3H' + xb.toFixed(1) + 'v-3" class="brk"/>';
+      g += '<text x="' + ((xa + xb) / 2).toFixed(1) + '" y="' + (H - B + 21) + '" class="sx m">' + mdOf(pts[a].x.soldAt) + '</text>';
+      a = b2 + 1;
+    }
+  }
   var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(p.c).toFixed(1); }).join(' ');
   if (n > 1) g += '<path d="' + d + '" class="cl"/>';
   pts.forEach(function (p, i) { g += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(p.c).toFixed(1) + '" r="4.5" class="cd"/>'; });
@@ -907,7 +975,8 @@ function soldChart(list) {
   g += '<text x="' + Math.min(X(n - 1) + 8, W - R).toFixed(1) + '" y="' + (Y(last.c) - 8).toFixed(1) + '" class="cv' + (X(n - 1) + 8 > W - 70 ? ' r' : '') + '">累計 ' + signedYen(last.c) + '</text>';
   return '<section class="card sold-chart"><div class="sc-head"><h2>利確の推移</h2>' +
     '<div class="sc-key"><span><i class="kb"></i>1回ごとの損益</span><span><i class="kl"></i>累計</span></div></div>' +
-    '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="利確した損益の推移。累計 ' + signedYen(last.c) + '">' + g + '</svg></section>';
+    '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="利確した損益の推移。累計 ' + signedYen(last.c) + '">' + g + '</svg>' +
+    (SOLDCHART_STYLE === "dates" ? '<div class="sc-pick" id="scPick">' + soldPickHtml(pts[pickI]) + '</div><p class="sc-hint">棒を押すと、その回の銘柄と金額が出ます。</p>' : '') + '</section>';
 }
 // ===== 換金済の銘柄の「いまの株価」と、売ってからの値動き =====
 // ===== 内訳（ポートフォリオ）：日本株と外国株、業界ごとの割合。いまの評価額（株価×株数）で計算する =====
