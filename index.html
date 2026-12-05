@@ -645,6 +645,9 @@
   .navsheet .items button[aria-pressed="true"] { background: var(--ink); color: var(--card); border-color: var(--ink); }
   .navsheet .items b { display: block; font-size: 15px; font-weight: 600; }
   .navsheet .items small { display: block; font-size: 11px; opacity: .7; }
+  /* メモのページ（損益から「その他」へ移した） */
+  #pageMemo #memoTitle { display: none; }
+  #pageMemo .memo { margin-top: 0; }
 </style>
 </head>
 <body>
@@ -658,6 +661,7 @@
     <button type="button" id="tabSold" aria-pressed="false" hidden>換金済</button>
     <button type="button" id="tabWatch" aria-pressed="false" hidden>気になる</button>
     <button type="button" id="tabDiary" aria-pressed="false" hidden>日記</button>
+    <button type="button" id="tabMemo" aria-pressed="false" hidden>メモ</button>
   </div>
 
   <div id="pagePl">
@@ -846,6 +850,11 @@
   <section id="pageWatch" class="watch" hidden>
     <h1>気になっている株リスト</h1>
     <div id="watchBody"></div>
+  </section>
+
+  <section id="pageMemo" hidden>
+    <h1>メモ</h1>
+    <div id="memoPageBody"></div>
   </section>
 
   <section id="pageDiary" class="diary" hidden>
@@ -3362,6 +3371,8 @@ $("reload").addEventListener("click", refresh);
     pl.hidden = t !== "pl"; cal.hidden = t !== "cal"; byId("pageLog").hidden = t !== "log"; byId("pageTodo").hidden = t !== "todo"; byId("pageSold").hidden = t !== "sold";
     byId("tabSold").setAttribute("aria-pressed", t === "sold" ? "true" : "false");
     if (t === "sold") { renderSold(); refreshSold(false); }
+    byId("pageMemo").hidden = t !== "memo";
+    byId("tabMemo").setAttribute("aria-pressed", t === "memo" ? "true" : "false");
     byId("pageDiary").hidden = t !== "diary";
     byId("tabDiary").setAttribute("aria-pressed", t === "diary" ? "true" : "false");
     if (t === "diary") renderDiary();
@@ -3393,6 +3404,9 @@ $("reload").addEventListener("click", refresh);
     byId("tabWatch").hidden = false; byId("tabWatch").addEventListener("click", function () { showTab("watch"); });
     tabs.classList.remove("four"); tabs.classList.add("six");
     byId("tabDiary").hidden = false; byId("tabDiary").addEventListener("click", function () { showTab("diary"); });
+    // メモは損益のページから、専用のページへ移す
+    byId("memoPageBody").appendChild(byId("memoCard"));
+    byId("tabMemo").hidden = false; byId("tabMemo").addEventListener("click", function () { showTab("memo"); });
     // タブが7つ：並べ方
     var TABS_STYLE = "rows2";   // "rows2"=2段 / "scroll"=1段で横に動かす / "more"=5つ＋「その他」
     tabs.classList.remove("four"); tabs.classList.remove("six");
@@ -3427,7 +3441,8 @@ $("reload").addEventListener("click", refresh);
       { t: "cal",   id: "tabCal",   name: "カレンダー", g: "plan",  desc: "取引日と休み、決算の日", ic: '<rect x="3" y="4.5" width="14" height="12.5" rx="2.5"/><path d="M3 8.5h14M7 3v3M13 3v3"/>' },
       { t: "todo",  id: "tabTodo",  name: "やること",   g: "plan",  desc: "やることリスト",         ic: '<path d="M4 6l1.5 1.5L8 5M4 11l1.5 1.5L8 10M4 16l1.5 1.5L8 15M11 6.5h6M11 11.5h6M11 16.5h6"/>' },
       { t: "watch", id: "tabWatch", name: "気になる",   g: "note",  desc: "気になっている株",       ic: '<path d="M10 3l2.1 4.4 4.9.7-3.5 3.4.8 4.8L10 14l-4.3 2.3.8-4.8L3 8.1l4.9-.7z"/>' },
-      { t: "diary", id: "tabDiary", name: "日記",       g: "note",  desc: "ふり返りと決めたルール", ic: '<path d="M5 3.5h9a2 2 0 012 2v11H7a2 2 0 01-2-2z"/><path d="M5 14.5a2 2 0 012-2h9M8.5 7h4.5"/>' }
+      { t: "diary", id: "tabDiary", name: "日記",       g: "note",  desc: "ふり返りと決めたルール", ic: '<path d="M5 3.5h9a2 2 0 012 2v11H7a2 2 0 01-2-2z"/><path d="M5 14.5a2 2 0 012-2h9M8.5 7h4.5"/>' },
+      { t: "memo",  id: "tabMemo",  name: "メモ",       g: "note",  desc: "決めたルールと覚え書き", ic: '<path d="M5 3.5h7l3.5 3.5v9.5H5z"/><path d="M12 3.5V7h3.5M7.5 10.5h5M7.5 13.5h5"/>' }
     ];
     var GROUPS = [{ g: "stock", name: "持ち株" }, { g: "plan", name: "予定" }, { g: "note", name: "ノート" }];
     function navIcon(p) { return '<svg class="navic" viewBox="0 0 20 20" aria-hidden="true">' + p.ic + '</svg>'; }
@@ -3506,7 +3521,7 @@ $("reload").addEventListener("click", refresh);
     var saved = "pl";
     try {
       var st = localStorage.getItem("kabuTab");
-      if (st === "cal" || (st === "log" && LOG_STYLE === "tab") || (st === "todo" && TODO_STYLE === "tab") || st === "sold" || st === "pf" || st === "watch" || st === "diary") saved = st;
+      if (st === "cal" || (st === "log" && LOG_STYLE === "tab") || (st === "todo" && TODO_STYLE === "tab") || st === "sold" || st === "pf" || st === "watch" || st === "diary" || st === "memo") saved = st;
     } catch (e) {}
     showTab(saved);
   } else if (LAYOUT === "stack") {
