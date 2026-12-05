@@ -610,6 +610,41 @@
   .tabmenu[hidden] { display: none; }
   .tabmenu button { font: inherit; font-size: 14px; text-align: left; padding: 11px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); cursor: pointer; }
   .tabmenu button[aria-pressed="true"] { background: var(--ink); color: var(--card); font-weight: 600; }
+  /* ===== 画面の切り替え（7ページ）の見せ方 ===== */
+  .navic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  /* A：3つのグループ＋小さい切り替え */
+  .gnav { margin-bottom: 14px; }
+  .gnav .gtop { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
+  .gnav .gtop button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; font: inherit; font-size: 14px; padding: 9px 6px; border: 0; border-radius: 999px; background: transparent; color: var(--sub); cursor: pointer; }
+  .gnav .gtop button[aria-pressed="true"] { background: var(--ink); color: var(--card); font-weight: 600; }
+  .gnav .gsub { display: flex; gap: 18px; padding: 10px 14px 0; border-bottom: 1px solid var(--line); }
+  .gnav .gsub button { font: inherit; font-size: 14px; padding: 4px 2px 9px; border: 0; background: transparent; color: var(--sub); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .gnav .gsub button[aria-pressed="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
+  /* B：下に固定のバー */
+  body.has-bnav { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  .bnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; justify-content: center; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); }
+  .bnav .in { display: flex; width: 100%; max-width: 640px; }
+  .bnav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font: inherit; font-size: 10.5px; padding: 6px 0 4px; border: 0; border-radius: 12px; background: transparent; color: var(--sub); cursor: pointer; }
+  .bnav button .navic { width: 22px; height: 22px; }
+  .bnav button[aria-pressed="true"] { color: var(--ink); font-weight: 700; }
+  .bnav button[aria-pressed="true"] .navic { stroke-width: 2.2; }
+  /* C：ページ名を押して選ぶ */
+  .tnav { display: flex; align-items: center; gap: 10px; width: 100%; font: inherit; margin-bottom: 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); cursor: pointer; text-align: left; }
+  .tnav .nm { font-size: 17px; font-weight: 700; flex: 1; }
+  .tnav .hint { font-size: 12px; color: var(--sub); }
+  /* B・C で使う、下から出る一覧 */
+  .navsheet { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.35); }
+  .navsheet[hidden] { display: none; }
+  .navsheet .panel { width: 100%; max-width: 640px; padding: 10px 12px calc(14px + env(safe-area-inset-bottom, 0px)); border-radius: 18px 18px 0 0; background: var(--card); }
+  .navsheet .grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 8px; }
+  .navsheet .ttl { font-size: 12px; color: var(--sub); padding: 2px 6px 6px; }
+  .navsheet .items { display: grid; gap: 2px; }
+  .navsheet .items.two { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .navsheet .items button { display: flex; align-items: center; gap: 12px; font: inherit; text-align: left; padding: 12px 10px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); cursor: pointer; }
+  .navsheet .items.two button { border: 1px solid var(--line); padding: 12px; }
+  .navsheet .items button[aria-pressed="true"] { background: var(--ink); color: var(--card); border-color: var(--ink); }
+  .navsheet .items b { display: block; font-size: 15px; font-weight: 600; }
+  .navsheet .items small { display: block; font-size: 11px; opacity: .7; }
 </style>
 </head>
 <body>
@@ -3379,6 +3414,91 @@ $("reload").addEventListener("click", refresh);
         moreBtn.setAttribute("aria-pressed", inMore ? "true" : "false");
       };
       tabsAfterShow("pl");
+    }
+    // 画面の切り替え（7ページ）の見せ方
+    var NAV_STYLE = "bottom";   // "group"=3つのグループ＋小さい切り替え / "bottom"=下に固定のバー / "title"=ページ名を押して選ぶ / ""=タブを2段
+    var PAGES = [
+      { t: "pl",    id: "tabPl",    name: "損益",       g: "stock", desc: "いまの損益と株価",       ic: '<path d="M3 16l5-6 4 3 5-7"/><path d="M13.5 6H17v3.5"/>' },
+      { t: "pf",    id: "tabPf",    name: "内訳",       g: "stock", desc: "日本株・外国株、業界の割合", ic: '<path d="M4 5.5h12M4 10h8M4 14.5h5"/>' },
+      { t: "sold",  id: "tabSold",  name: "換金済",     g: "stock", desc: "売った株と確定した利益", ic: '<circle cx="10" cy="10" r="7"/><path d="M7 10.2l2 2 4-4.4"/>' },
+      { t: "cal",   id: "tabCal",   name: "カレンダー", g: "plan",  desc: "取引日と休み、決算の日", ic: '<rect x="3" y="4.5" width="14" height="12.5" rx="2.5"/><path d="M3 8.5h14M7 3v3M13 3v3"/>' },
+      { t: "todo",  id: "tabTodo",  name: "やること",   g: "plan",  desc: "やることリスト",         ic: '<path d="M4 6l1.5 1.5L8 5M4 11l1.5 1.5L8 10M4 16l1.5 1.5L8 15M11 6.5h6M11 11.5h6M11 16.5h6"/>' },
+      { t: "watch", id: "tabWatch", name: "気になる",   g: "note",  desc: "気になっている株",       ic: '<path d="M10 3l2.1 4.4 4.9.7-3.5 3.4.8 4.8L10 14l-4.3 2.3.8-4.8L3 8.1l4.9-.7z"/>' },
+      { t: "diary", id: "tabDiary", name: "日記",       g: "note",  desc: "ふり返りと決めたルール", ic: '<path d="M5 3.5h9a2 2 0 012 2v11H7a2 2 0 01-2-2z"/><path d="M5 14.5a2 2 0 012-2h9M8.5 7h4.5"/>' }
+    ];
+    var GROUPS = [{ g: "stock", name: "持ち株" }, { g: "plan", name: "予定" }, { g: "note", name: "ノート" }];
+    function navIcon(p) { return '<svg class="navic" viewBox="0 0 20 20" aria-hidden="true">' + p.ic + '</svg>'; }
+    function pageOf(t) { for (var i = 0; i < PAGES.length; i++) if (PAGES[i].t === t) return PAGES[i]; return PAGES[0]; }
+    function goPage(t) { byId(pageOf(t).id).click(); }
+    function navSheet(title, pages, two) {
+      var sh = document.createElement("div"); sh.className = "navsheet"; sh.hidden = true;
+      var panel = mk("div", "panel"); panel.appendChild(mk("div", "grab")); panel.appendChild(mk("div", "ttl", title));
+      var items = mk("div", "items" + (two ? " two" : ""));
+      pages.forEach(function (p) {
+        var b = mk("button", ""); b.type = "button"; b.setAttribute("data-t", p.t); b.setAttribute("aria-pressed", "false");
+        b.innerHTML = navIcon(p) + '<span><b>' + p.name + '</b><small>' + p.desc + '</small></span>';
+        b.addEventListener("click", function () { sh.hidden = true; goPage(p.t); });
+        items.appendChild(b);
+      });
+      panel.appendChild(items); sh.appendChild(panel);
+      sh.addEventListener("click", function (ev) { if (ev.target === sh) sh.hidden = true; });
+      document.body.appendChild(sh);
+      sh.mark = function (t) { [].forEach.call(items.children, function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-t") === t ? "true" : "false"); }); };
+      return sh;
+    }
+    if (NAV_STYLE === "group") {
+      tabs.hidden = true;
+      var gn = mk("nav", "gnav"), gtop = mk("div", "gtop"), gsub = mk("div", "gsub"), lastIn = { stock: "pl", plan: "cal", note: "watch" };
+      gn.setAttribute("aria-label", "画面の切り替え");
+      GROUPS.forEach(function (G) {
+        var b = mk("button", "", G.name); b.type = "button"; b.setAttribute("data-g", G.g);
+        b.addEventListener("click", function () { goPage(lastIn[G.g]); });
+        gtop.appendChild(b);
+      });
+      gn.appendChild(gtop); gn.appendChild(gsub); tabs.parentNode.insertBefore(gn, tabs);
+      tabsAfterShow = function (t) {
+        var cur = pageOf(t); lastIn[cur.g] = cur.t;
+        [].forEach.call(gtop.children, function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-g") === cur.g ? "true" : "false"); });
+        gsub.textContent = "";
+        PAGES.forEach(function (p) {
+          if (p.g !== cur.g) return;
+          var b = mk("button", "", p.name); b.type = "button"; b.setAttribute("aria-pressed", p.t === cur.t ? "true" : "false");
+          b.addEventListener("click", function () { goPage(p.t); });
+          gsub.appendChild(b);
+        });
+      };
+    } else if (NAV_STYLE === "bottom") {
+      tabs.hidden = true; document.body.classList.add("has-bnav");
+      var bn = mk("nav", "bnav"), inn = mk("div", "in"), main4 = ["pl", "pf", "cal", "sold"], rest = PAGES.filter(function (p) { return main4.indexOf(p.t) < 0; });
+      bn.setAttribute("aria-label", "画面の切り替え");
+      var sheetB = navSheet("そのほかのページ", rest, false);
+      main4.forEach(function (t) {
+        var p = pageOf(t), b = mk("button", ""); b.type = "button"; b.setAttribute("data-t", t);
+        b.innerHTML = navIcon(p) + '<span>' + p.name + '</span>';
+        b.addEventListener("click", function () { goPage(t); });
+        inn.appendChild(b);
+      });
+      var mb = mk("button", ""); mb.type = "button"; mb.setAttribute("data-t", "more");
+      mb.innerHTML = '<svg class="navic" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12"/></svg><span>その他</span>';
+      mb.addEventListener("click", function () { sheetB.hidden = false; });
+      inn.appendChild(mb); bn.appendChild(inn); document.body.appendChild(bn);
+      tabsAfterShow = function (t) {
+        var inMain = main4.indexOf(t) >= 0;
+        [].forEach.call(inn.children, function (b) { var k = b.getAttribute("data-t"); b.setAttribute("aria-pressed", (k === t || (k === "more" && !inMain)) ? "true" : "false"); });
+        mb.lastChild.textContent = inMain ? "その他" : pageOf(t).name;
+        sheetB.mark(t);
+      };
+    } else if (NAV_STYLE === "title") {
+      tabs.hidden = true;
+      var tb = mk("button", "tnav"); tb.type = "button"; tb.setAttribute("aria-haspopup", "dialog");
+      var sheetC = navSheet("ページを選ぶ", PAGES, true);
+      tb.addEventListener("click", function () { sheetC.hidden = false; });
+      tabs.parentNode.insertBefore(tb, tabs);
+      tabsAfterShow = function (t) {
+        var p = pageOf(t);
+        tb.innerHTML = navIcon(p) + '<span class="nm">' + p.name + '</span><span class="hint">ページを切り替える ▾</span>';
+        sheetC.mark(t);
+      };
     }
     var saved = "pl";
     try {
