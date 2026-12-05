@@ -865,7 +865,7 @@
   <input type="file" id="logFile" accept=".json,application/json" hidden>
 </main>
 
-<script src="data.js?v=de9e1d4147"></script>
+<script src="data.js?v=3f03842dcb"></script>
 <script>
 var REFRESH_SEC = 60;   // 何秒ごとに取りにいくか
 // データの読み込みが古いまま（ブラウザが前の data.js を覚えている）でも、ページが止まらないようにする
@@ -874,6 +874,9 @@ if (typeof DIARY === "undefined") var DIARY = [];
 if (typeof MEMOS === "undefined") var MEMOS = [];
 if (typeof SOLD === "undefined") var SOLD = [];
 var SELL_DOWN = -0.20;  // 下の売りライン：買値から−20%（11/25に−10%→−35%、12/3に−20%へ変更）
+// 銘柄ごとに下の売りラインを変えたいときは、保有株に down: -0.05 のように書く（書いていなければ上の SELL_DOWN）
+function downOf(h) { return typeof h.down === "number" ? h.down : SELL_DOWN; }
+function downLabel(h) { return typeof h.down === "number" ? '（' + Math.round(h.down * 100) + '%）' : ''; }
 var SELL_UP_FROM = 0.10; // 上の売りライン：買値から+10%〜+15%のあいだで売る（11/30に+20%→+15〜20%、12/2に+10〜15%へ変更）
 var SELL_UP = 0.15;
 var GAIN_STYLE = "side";  // 売りゾーンで売ったときの利益額の見せ方："line"=売りラインの行に書く / "side"=損益の数字の下 / "bar"=ゲージ
@@ -1962,7 +1965,7 @@ function buildRows() {
         '<div class="price num" data-f="price">株価を取得中…</div>' +
         '<div class="vols num" data-f="vols"></div>' +
         '<div class="lines num" data-f="lines">' +
-          '<span>下の売りライン <b>' + yen(h.cost * (1 + SELL_DOWN)) + '</b></span>' +
+          '<span>下の売りライン' + downLabel(h) + ' <b>' + yen(h.cost * (1 + downOf(h))) + '</b></span>' +
           '<span>上の売りライン <b>' + yen(h.cost * (1 + SELL_UP_FROM)) + '〜' + yen(h.cost * (1 + SELL_UP)) + '</b></span>' + gainSpan(h) +
         '</div>' + gainBar(h) + smemoSlot("h", h) +
       '</div>';
@@ -2105,11 +2108,11 @@ function render() {
       '<span>売買代金 <b>' + fmtTurn(q.turn) + '</b></span>';
 
     // 売りライン
-    var lo = Math.round(h.cost * (1 + SELL_DOWN)), hi0 = Math.round(h.cost * (1 + SELL_UP_FROM)), hi = Math.round(h.cost * (1 + SELL_UP));
+    var lo = Math.round(h.cost * (1 + downOf(h))), hi0 = Math.round(h.cost * (1 + SELL_UP_FROM)), hi = Math.round(h.cost * (1 + SELL_UP));
     var hitLo = q.price <= lo, hitHi = q.price >= hi0;
     if (hitLo || hitHi) anyHit = true;
     row.querySelector('[data-f="lines"]').innerHTML =
-      '<span>下の売りライン <b>' + yen(lo) + '</b>' + (hitLo ? '' : '（あと ' + yen(q.price - lo) + '）') + '</span>' +
+      '<span>下の売りライン' + downLabel(h) + ' <b>' + yen(lo) + '</b>' + (hitLo ? '' : '（あと ' + yen(q.price - lo) + '）') + '</span>' +
       '<span>上の売りライン <b>' + yen(hi0) + '〜' + yen(hi) + '</b>' + (hitHi ? '' : '（あと ' + yen(hi0 - q.price) + '）') + '</span>' + gainSpan(h) +
       (hitLo ? '<span class="badge">売りラインに到達</span>' : hitHi ? '<span class="badge">' + (q.price >= hi ? '+' + Math.round(SELL_UP * 100) + '%を超えた' : '売りゾーン（+' + Math.round(SELL_UP_FROM * 100) + '〜' + Math.round(SELL_UP * 100) + '%）の中') + '</span>' : '');
     row.className = "row" + ((hitLo || hitHi) ? " hit" : "");
