@@ -830,9 +830,14 @@
   <input type="file" id="logFile" accept=".json,application/json" hidden>
 </main>
 
-<script src="data.js"></script>
+<script src="data.js?v=59fda1ece6"></script>
 <script>
 var REFRESH_SEC = 60;   // 何秒ごとに取りにいくか
+// データの読み込みが古いまま（ブラウザが前の data.js を覚えている）でも、ページが止まらないようにする
+if (typeof WATCH === "undefined") var WATCH = [];
+if (typeof DIARY === "undefined") var DIARY = [];
+if (typeof MEMOS === "undefined") var MEMOS = [];
+if (typeof SOLD === "undefined") var SOLD = [];
 var SELL_DOWN = -0.20;  // 下の売りライン：買値から−20%（11/25に−10%→−35%、12/3に−20%へ変更）
 var SELL_UP_FROM = 0.10; // 上の売りライン：買値から+10%〜+15%のあいだで売る（11/30に+20%→+15〜20%、12/2に+10〜15%へ変更）
 var SELL_UP = 0.15;
