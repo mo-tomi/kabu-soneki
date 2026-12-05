@@ -867,6 +867,7 @@ function whenLabel(t) {
 }
 async function refreshSold(force) {
   if (soldBusy || !SOLD.length) return;
+  if (fastOk && !force) return;   // まとめ取りの株価が入っている
   if (!force && Date.now() - soldLast < 60000) return;   // タブを開き直しただけなら1分は取り直さない
   soldBusy = true; soldLast = Date.now();
   var seen = {};
@@ -1165,14 +1166,14 @@ function setupMarket() {
 
 // 日本株は「4桁のコード.T」、米国株と為替はそのまま（NVDA、JPY=X）
 function ysym(code) { return /^[0-9][0-9A-Z]{3}$/.test(code) ? code + ".T" : code; }
-async function fetchQuote(code, override) {
+async function fetchQuote(code, override, primaryOnly) {
   var cp = override || chartParams();
   var isJp = ysym(code) !== code;
   // 米国株の「前日」はニューヨークの日付で区切る（日本時間から14時間戻す）
   var dk = isJp ? dayKey : function (t) { return dayKey(t - 14 * 3600); };
   var url = "https://query1.finance.yahoo.com/v8/finance/chart/" + ysym(code) + "?" + cp.q + "&_=" + Date.now();
   var lastErr = new Error("取得できませんでした");
-  for (var i = 0; i < PROXIES.length; i++) {
+  for (var i = 0; i < (primaryOnly ? 1 : PROXIES.length); i++) {
     var ctrl = new AbortController();
     var timer = setTimeout(function () { ctrl.abort(); }, 8000);
     try {
@@ -1223,8 +1224,11 @@ async function refreshFx() {
   if (!HOLDINGS.concat(SOLD).some(function (h) { return h.usd; })) return;
   try { fxRate = (await fetchQuote("JPY=X", { q: "interval=1d&range=5d", step: 23400 })).price; } catch (e) {}
 }
-async function getQuote(h, override) {
-  var q = await fetchQuote(h.code, override);
+async function getQuote(h, override, primaryOnly) {
+  return toYen(h, await fetchQuote(h.code, override, primaryOnly));
+}
+// 米国株の値段を円に直す（日本株はそのまま）
+function toYen(h, q) {
   if (!h.usd) return q;
   if (!fxRate) throw new Error("為替を取得できませんでした");
   var fx = fxRate;
@@ -1234,6 +1238,129 @@ async function getQuote(h, override) {
   if (typeof q.prev === "number") q.prev = q.prev * fx;
   q.bars = q.bars.map(function (b) { return { t: b.t, c: b.c * fx }; });
   return q;
+}
+
+// ===== まとめ取り：全部の銘柄を1回の通信で取る =====
+// 1銘柄ずつ取ると、中継サービスの回数制限（短い時間に何回も読むと断られる）にかかって遅くなる。
+// Yahoo Finance の spark は複数の銘柄をまとめて返すので、まずこれで株価を出す。出来高は入っていないので、あとから1銘柄ずつ足す
+var fastOk = false;          // 直近の更新で、まとめ取りが使えたか
+var DETAIL_PER_CYCLE = 4;    // 1回の更新で、出来高を取り直す銘柄の数（順番に回す）
+var detailIdx = 0, detailBusy = false;
+async function fetchSparkRaw(codes, q) {
+  var syms = codes.map(ysym);
+  var url = "https://query1.finance.yahoo.com/v8/finance/spark?symbols=" + syms.join(",") + "&" + q + "&_=" + Date.now();
+  var lastErr = new Error("取得できませんでした");
+  for (var i = 0; i < PROXIES.length; i++) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 8000);
+    try {
+      var res = await fetch(PROXIES[i](url), { signal: ctrl.signal, cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      var text = await res.text();
+      clearTimeout(timer);
+      var a = text.indexOf('{"' + syms[0] + '"'), b = text.lastIndexOf("}");
+      if (a < 0) a = text.indexOf("{");
+      var j = JSON.parse(text.slice(a, b + 1)), out = {}, n = 0;
+      codes.forEach(function (c) { var e = j[ysym(c)]; if (e && e.timestamp && e.close) { out[c] = e; n++; } });
+      if (!n) throw new Error("株価なし");
+      return out;
+    } catch (e) {
+      lastErr = e;
+    }
+    clearTimeout(timer);
+  }
+  throw lastErr;
+}
+function sparkLast(e) {
+  for (var i = e.timestamp.length - 1; i >= 0; i--) if (typeof e.close[i] === "number") return { t: e.timestamp[i], c: e.close[i] };
+  return null;
+}
+// まとめ取りの1銘柄ぶんを、1銘柄ずつ取ったときと同じ形にそろえる
+function quoteFromSpark(code, e, cp) {
+  if (!e) throw new Error("株価なし");
+  var isJp = ysym(code) !== code;
+  var dk = isJp ? dayKey : function (t) { return dayKey(t - 14 * 3600); };
+  var last = sparkLast(e);
+  if (!last) throw new Error("株価なし");
+  // 「何時時点か」：最後の足の終わり。ただし今の時刻と、その日の取引終了（日本15:30／米国は現地16:00）は超えない
+  var nowSec = Math.floor(Date.now() / 1000), end = nowSec;
+  try { end = Math.floor((isJp ? jstAt(last.t * 1000, 15 * 60 + 30) : etAt(last.t * 1000, usClose(last.t * 1000))) / 1000); } catch (e2) {}
+  var time = Math.max(last.t, Math.min(last.t + cp.step, nowSec, end));
+  var today = dk(time), bars = [], prev = null, ts = e.timestamp, cl = e.close;
+  for (var k = 0; k < ts.length; k++) {
+    if (typeof cl[k] !== "number") continue;
+    if (dk(ts[k]) !== today) prev = cl[k];
+    bars.push({ t: Math.min(ts[k] + cp.step, time), c: cl[k] });
+  }
+  if (prev === null && typeof e.previousClose === "number") prev = e.previousClose;
+  if (prev === null && typeof e.chartPreviousClose === "number") prev = e.chartPreviousClose;
+  return { price: last.c, prev: prev, time: time, bars: bars, vol: null, turn: null };
+}
+async function refreshFast(cp) {
+  var all = HOLDINGS.concat(SOLD), codes = [], seen = {};
+  all.forEach(function (h) { if (!seen[h.code]) { seen[h.code] = 1; codes.push(h.code); } });
+  var needFx = all.some(function (h) { return h.usd; });
+  if (needFx) codes.push("JPY=X");
+  var raw = await fetchSparkRaw(codes, cp.q);
+  if (needFx) {
+    var fx = raw["JPY=X"] ? sparkLast(raw["JPY=X"]) : null;
+    if (fx) fxRate = fx.c; else await refreshFx();
+  }
+  var okAny = false;
+  HOLDINGS.forEach(function (h) {
+    try {
+      var q = toYen(h, quoteFromSpark(h.code, raw[h.code], cp)), old = quotes[h.code];
+      // 出来高と売買代金は、同じ日のものが前にあれば引きつぐ（あとで取り直す）
+      if (old && typeof old.vol === "number" && dayKey(old.time) === dayKey(q.time)) { q.vol = old.vol; q.turn = old.turn; }
+      quotes[h.code] = q;
+      recordQuote(h.code, q, cp.step);
+      failed[h.code] = false; okAny = true;
+    } catch (e) { failed[h.code] = true; }
+  });
+  if (!okAny) throw new Error("株価なし");
+  // 換金済の「いまの株価」も同じ返事から入れる
+  SOLD.forEach(function (x) {
+    if (HOLDINGS.some(function (h) { return h.code === x.code; })) return;
+    try { soldQuotes[x.code] = toYen(x, quoteFromSpark(x.code, raw[x.code], cp)); soldFailed[x.code] = false; }
+    catch (e) { soldFailed[x.code] = true; }
+  });
+  soldLast = Date.now();
+  render();
+  var pg = $("pageSold");
+  if (pg && !pg.hidden) renderSold();
+}
+// 出来高・売買代金を、1銘柄ずつ後ろで取り直す。回数制限で断られたら、今回はそこでやめる
+async function refreshDetails(all) {
+  if (detailBusy || !HOLDINGS.length) return;
+  detailBusy = true;
+  var n = all ? HOLDINGS.length : Math.min(DETAIL_PER_CYCLE, HOLDINGS.length);
+  for (var k = 0; k < n; k++) {
+    var h = HOLDINGS[detailIdx % HOLDINGS.length];
+    try {
+      var cp = chartParams();
+      var q = await getQuote(h, null, true);
+      quotes[h.code] = q;
+      recordQuote(h.code, q, cp.step);
+      failed[h.code] = false;
+      detailIdx++;
+      render();
+    } catch (e) { break; }
+  }
+  detailBusy = false;
+}
+// 開いた最初の1回だけ：過去5日分の1分データと、3か月分の日ごとの終値をまとめて取り、記録の穴を埋める
+async function backfillFast() {
+  var codes = HOLDINGS.map(function (h) { return h.code; });
+  var jobs = [["interval=1m&range=5d", 60], ["interval=1d&range=3mo", 23400]];
+  for (var i = 0; i < jobs.length; i++) {
+    try {
+      var raw = await fetchSparkRaw(codes, jobs[i][0]);
+      HOLDINGS.forEach(function (h) {
+        try { recordQuote(h.code, toYen(h, quoteFromSpark(h.code, raw[h.code], { step: jobs[i][1] })), jobs[i][1]); } catch (e) {}
+      });
+    } catch (e) {}
+  }
+  saveLog(); renderLog(); render();
 }
 
 // 売りゾーン（+10〜15%）で売ったときの利益額（株数ぶんの合計）
@@ -1756,7 +1883,10 @@ function renderStatus() {
 async function refresh() {
   if (busy) return;
   busy = true; renderStatus();
-  for (var i = 0; i < HOLDINGS.length; i++) {
+  // まず、まとめ取りで全部の株価を1回で出す。だめなときだけ、前と同じ1銘柄ずつに切りかえる
+  var first = !logState.firstDone;
+  try { await refreshFast(chartParams()); fastOk = true; } catch (e) { fastOk = false; }
+  for (var i = 0; !fastOk && i < HOLDINGS.length; i++) {
     var code = HOLDINGS[i].code;
     try {
       var cp = chartParams();
@@ -1776,8 +1906,13 @@ async function refresh() {
   logState.firstDone = true;
   saveLog(); renderLog();
   busy = false; renderStatus();
-  refreshSold(true);
-  if (!logState.dailyDone) { logState.dailyDone = true; backfillDaily(); }
+  if (fastOk) {
+    refreshDetails(first);
+    if (!logState.dailyDone) { logState.dailyDone = true; backfillFast(); }
+  } else {
+    refreshSold(true);
+    if (!logState.dailyDone) { logState.dailyDone = true; backfillDaily(); }
+  }
   if (refreshAgain) { refreshAgain = false; refresh(); }
 }
 
