@@ -548,6 +548,36 @@
   .pf .rsub { padding: 0 0 8px 10px; font-size: 12.5px; }
   .pf .rsub .ln { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
   .pf .rsub .ln span:last-child { color: var(--sub); white-space: nowrap; }
+  /* ===== 気になっている株リスト ===== */
+  .tabs.six button { font-size: 11.5px; padding: 9px 0; letter-spacing: -0.05em; }
+  .watch .w-lead { margin: 0 2px 12px; font-size: 12px; color: var(--sub); }
+  .watch .w-card { padding: 14px 16px; margin-top: 12px; }
+  .watch .w-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .watch .w-name { font-size: 16px; font-weight: 700; }
+  .watch .w-code { font-size: 12px; color: var(--sub); }
+  .watch .w-goods { margin-top: 2px; font-size: 12.5px; color: var(--sub); }
+  .watch .w-goods b { color: var(--ink); font-weight: 600; }
+  .watch .w-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .watch .w-box { padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+  .watch .w-box em { display: block; font-style: normal; font-size: 11px; color: var(--sub); }
+  .watch .w-box b { display: block; font-size: 17px; font-weight: 700; line-height: 1.3; }
+  .watch .w-box i { display: block; font-style: normal; font-size: 11px; color: var(--sub); }
+  .watch .w-why { margin: 10px 0 0; padding: 0 0 0 18px; font-size: 13px; }
+  .watch .w-why li { margin: 4px 0; }
+  .watch .w-why a { font-size: 11.5px; color: var(--series); white-space: nowrap; margin-left: 4px; }
+  .watch .w-whyttl { margin-top: 10px; font-size: 11px; color: var(--sub); }
+  .watch .w-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 11px; color: var(--sub); }
+  .watch .w-del { font: inherit; font-size: 12px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--sub); cursor: pointer; }
+  .watch .w-add { font: inherit; font-size: 14px; font-weight: 600; width: 100%; min-height: 44px; margin-top: 12px; border: 1px dashed var(--sub); border-radius: 12px; background: transparent; color: var(--ink); cursor: pointer; }
+  .watch .w-form { padding: 14px 16px; margin-top: 12px; display: grid; gap: 10px; }
+  .watch .w-form label { display: grid; gap: 4px; font-size: 12px; color: var(--sub); }
+  .watch .w-form input, .watch .w-form textarea { font: inherit; font-size: 16px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; }
+  .watch .w-form textarea { min-height: 96px; resize: vertical; }
+  .watch .w-form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .watch .w-form .btns { display: flex; gap: 8px; }
+  .watch .w-form .btns button { font: inherit; font-size: 14px; min-height: 42px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  .watch .w-form .btns .ok { background: var(--ink); color: var(--card); border-color: var(--ink); font-weight: 600; flex: 1; }
+  .watch .w-err { font-size: 12px; color: var(--up); }
 </style>
 </head>
 <body>
@@ -559,6 +589,7 @@
     <button type="button" id="tabLog" aria-pressed="false" hidden>記録</button>
     <button type="button" id="tabTodo" aria-pressed="false" hidden>やること</button>
     <button type="button" id="tabSold" aria-pressed="false" hidden>換金済</button>
+    <button type="button" id="tabWatch" aria-pressed="false" hidden>気になる</button>
   </div>
 
   <div id="pagePl">
@@ -742,6 +773,11 @@
   <section id="pageSold" hidden>
     <h1>換金済（売った株）</h1>
     <div id="soldBody"></div>
+  </section>
+
+  <section id="pageWatch" class="watch" hidden>
+    <h1>気になっている株リスト</h1>
+    <div id="watchBody"></div>
   </section>
 
   <section id="pageTodo" hidden>
@@ -979,6 +1015,105 @@ function soldChart(list) {
     (SOLDCHART_STYLE === "dates" ? '<div class="sc-pick" id="scPick">' + soldPickHtml(pts[pickI]) + '</div><p class="sc-hint">棒を押すと、その回の銘柄と金額が出ます。</p>' : '') + '</section>';
 }
 // ===== 換金済の銘柄の「いまの株価」と、売ってからの値動き =====
+// ===== 気になっている株リスト =====
+// Claudeが足した分は WATCH（どの端末でも見える）。このページの「追加する」で書いた分は、この端末のブラウザに保存する
+var WATCH_KEY = "kabuWatch.v1";
+var watchQuotes = {}, watchFormOpen = false, watchErr = "";
+function watchLocal() { try { var a = JSON.parse(localStorage.getItem(WATCH_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function watchSave(a) { try { localStorage.setItem(WATCH_KEY, JSON.stringify(a)); return true; } catch (e) { return false; } }
+function watchAll() {
+  var loc = watchLocal().map(function (x) { x.local = true; return x; });
+  return WATCH.concat(loc).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+}
+function watchCodeOk(c) { return typeof c === "string" && /^([0-9][0-9A-Z]{3}|[A-Z]{1,5})$/.test(c); }
+function watchCodes() { var o = []; watchAll().forEach(function (x) { if (watchCodeOk(x.code) && o.indexOf(x.code) < 0) o.push(x.code); }); return o; }
+function watchDate(iso) { var q = String(iso).split("-"); return q.length === 3 ? (+q[0]) + "/" + (+q[1]) + "/" + (+q[2]) : String(iso); }
+function watchCard(x) {
+  var c = pfEl("section", "card w-card"), head = pfEl("div", "w-head");
+  head.appendChild(pfEl("span", "w-name", x.name));
+  if (x.code) head.appendChild(pfEl("span", "w-code num", x.code));
+  c.appendChild(head);
+  if (x.goods) { var g = pfEl("div", "w-goods"); g.appendChild(document.createTextNode("主力商品　")); g.appendChild(pfEl("b", "", x.goods)); c.appendChild(g); }
+  var grid = pfEl("div", "w-grid"), b1 = pfEl("div", "w-box"), b2 = pfEl("div", "w-box");
+  b1.appendChild(pfEl("em", "", "記入した日の株価"));
+  b1.appendChild(pfEl("b", "num", typeof x.price === "number" ? pyen(x.price) : "—"));
+  b1.appendChild(pfEl("i", "num", watchDate(x.date) + " 記入" + (x.priceNote ? "・" + x.priceNote : "")));
+  var q = x.code ? (quotes[x.code] || watchQuotes[x.code]) : null;
+  b2.appendChild(pfEl("em", "", "いまの株価"));
+  if (q && typeof q.price === "number") {
+    b2.appendChild(pfEl("b", "num", pyen(q.price)));
+    if (typeof x.price === "number" && x.price > 0) {
+      var ch = q.price / x.price - 1, s = pfEl("i", "num " + signedCls(Math.round(ch * 1000)), "記入してから " + signedPct(ch));
+      b2.appendChild(s);
+    }
+  } else {
+    b2.appendChild(pfEl("b", "num", "—"));
+    b2.appendChild(pfEl("i", "", x.code ? "取得中、または取得できません" : "証券コードがないので出せません"));
+  }
+  grid.appendChild(b1); grid.appendChild(b2); c.appendChild(grid);
+  var rs = x.reasons || [];
+  if (rs.length) {
+    c.appendChild(pfEl("div", "w-whyttl", "気になっている理由"));
+    var ul = pfEl("ul", "w-why");
+    rs.forEach(function (r) {
+      var li = pfEl("li", "", r.t);
+      if (r.url && /^https:\/\//.test(r.url)) { var a = pfEl("a", "", r.src || "出典"); a.href = r.url; a.target = "_blank"; a.rel = "noopener"; li.appendChild(a); }
+      ul.appendChild(li);
+    });
+    c.appendChild(ul);
+  }
+  if (x.local) {
+    var ft = pfEl("div", "w-foot"); ft.appendChild(pfEl("span", "", "この端末だけに保存"));
+    var del = pfEl("button", "w-del", "消す"); del.type = "button";
+    del.addEventListener("click", function () {
+      var a = watchLocal().filter(function (y) { return y.id !== x.id; });
+      watchSave(a); renderWatch();
+    });
+    ft.appendChild(del); c.appendChild(ft);
+  }
+  return c;
+}
+function watchForm() {
+  var f = pfEl("form", "card w-form"), today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  function field(label, el) { var l = pfEl("label", "", label); l.appendChild(el); return l; }
+  function input(type, ph) { var i = document.createElement("input"); i.type = type; if (ph) i.placeholder = ph; return i; }
+  var name = input("text", "例：花王"), code = input("text", "例：4452"), date = input("date"), price = input("text", "例：4236"), goods = input("text", "例：アタック、ビオレ"), why = document.createElement("textarea");
+  date.value = today; price.inputMode = "decimal"; why.placeholder = "1行に1つずつ書くと、箇条書きになります";
+  f.appendChild(field("銘柄名", name));
+  var two = pfEl("div", "two"); two.appendChild(field("証券コード（なくてもOK）", code)); two.appendChild(field("記入日", date)); f.appendChild(two);
+  f.appendChild(field("記入した日の株価（円）", price));
+  f.appendChild(field("主力商品", goods));
+  f.appendChild(field("理由", why));
+  if (watchErr) f.appendChild(pfEl("div", "w-err", watchErr));
+  var btns = pfEl("div", "btns"), ok = pfEl("button", "ok", "リストに追加する"), no = pfEl("button", "", "やめる");
+  ok.type = "submit"; no.type = "button";
+  no.addEventListener("click", function () { watchFormOpen = false; watchErr = ""; renderWatch(); });
+  btns.appendChild(ok); btns.appendChild(no); f.appendChild(btns);
+  f.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var nm = name.value.trim(), cd = code.value.trim().toUpperCase(), pr = parseFloat(price.value.replace(/[,，円¥\s]/g, ""));
+    var lines = why.value.split("\n").map(function (s) { return s.replace(/^[\s・\-*●]+/, "").trim(); }).filter(Boolean);
+    if (!nm) { watchErr = "銘柄名を入れてください。"; renderWatch(); return; }
+    if (cd && !watchCodeOk(cd)) { watchErr = "証券コードは「4452」や「NVDA」の形で入れてください。"; renderWatch(); return; }
+    var a = watchLocal();
+    a.push({ id: "w" + Date.now(), date: date.value || today, code: cd || "", name: nm, price: isNaN(pr) ? null : pr, goods: goods.value.trim(), reasons: lines.map(function (t) { return { t: t }; }) });
+    if (!watchSave(a)) { watchErr = "保存できませんでした（ブラウザの保存がいっぱいか、オフになっています）。"; renderWatch(); return; }
+    watchFormOpen = false; watchErr = "";
+    renderWatch();
+    if (cd && !quotes[cd] && !watchQuotes[cd] && !busy) refresh();
+  });
+  return f;
+}
+function renderWatch() {
+  var box = $("watchBody"); if (!box) return;
+  var list = watchAll();
+  box.textContent = "";
+  box.appendChild(pfEl("p", "w-lead", "気になった株を、記入した日の株価と理由つきで残しておくページです。Claudeに「◯◯を気になるリストに入れて」と言うと、どの端末でも見える形で足します。"));
+  if (watchFormOpen) box.appendChild(watchForm());
+  else { var add = pfEl("button", "w-add", "＋ 自分で追加する"); add.type = "button"; add.addEventListener("click", function () { watchFormOpen = true; renderWatch(); }); box.appendChild(add); }
+  if (!list.length) box.appendChild(pfEl("section", "card w-card", "まだ何も入っていません。"));
+  list.forEach(function (x) { box.appendChild(watchCard(x)); });
+}
 // ===== 内訳（ポートフォリオ）：日本株と外国株、業界ごとの割合。いまの評価額（株価×株数）で計算する =====
 var PF_STYLE = "list";   // 見せ方："tall"=大きい帯 / "list"=細い帯と一覧 / "rank"=大きい順の棒
 // 業界。色は業界ごとに固定（順番が変わっても同じ色）。保有株の sector がここの id
@@ -1569,7 +1704,9 @@ function quoteFromSpark(code, e, cp) {
 async function refreshFast(cp) {
   var all = HOLDINGS.concat(SOLD), codes = [], seen = {};
   all.forEach(function (h) { if (!seen[h.code]) { seen[h.code] = 1; codes.push(h.code); } });
-  var needFx = all.some(function (h) { return h.usd; });
+  var wcodes = watchCodes();
+  wcodes.forEach(function (c) { if (!seen[c]) { seen[c] = 1; codes.push(c); } });
+  var needFx = all.some(function (h) { return h.usd; }) || wcodes.some(function (c) { return ysym(c) === c; });
   if (needFx) codes.push("JPY=X");
   var raw = await fetchSparkRaw(codes, cp.q);
   if (needFx) {
@@ -1595,6 +1732,11 @@ async function refreshFast(cp) {
     catch (e) { soldFailed[x.code] = true; }
   });
   soldLast = Date.now();
+  // 気になっている株の「いまの株価」
+  wcodes.forEach(function (c) {
+    if (quotes[c]) return;
+    try { watchQuotes[c] = toYen({ usd: ysym(c) === c }, quoteFromSpark(c, raw[c], cp)); } catch (e) {}
+  });
   render();
   var pg = $("pageSold");
   if (pg && !pg.hidden) renderSold();
@@ -1777,6 +1919,7 @@ function renderSortUI() {
 
 function render() {
   var pfPage = $("pagePf"); if (pfPage && !pfPage.hidden) renderPf();
+  var wPage = $("pageWatch"); if (wPage && !wPage.hidden && !watchFormOpen) renderWatch();
   var totalCost = 0, totalValue = 0, have = 0, oldest = null, anyHit = false;
   for (var i = 0; i < HOLDINGS.length; i++) {
     var h = HOLDINGS[i], q = quotes[h.code], row = $("row-" + h.code);
@@ -3063,6 +3206,9 @@ $("reload").addEventListener("click", refresh);
     pl.hidden = t !== "pl"; cal.hidden = t !== "cal"; byId("pageLog").hidden = t !== "log"; byId("pageTodo").hidden = t !== "todo"; byId("pageSold").hidden = t !== "sold";
     byId("tabSold").setAttribute("aria-pressed", t === "sold" ? "true" : "false");
     if (t === "sold") { renderSold(); refreshSold(false); }
+    byId("pageWatch").hidden = t !== "watch";
+    byId("tabWatch").setAttribute("aria-pressed", t === "watch" ? "true" : "false");
+    if (t === "watch") renderWatch();
     byId("pagePf").hidden = t !== "pf";
     byId("tabPf").setAttribute("aria-pressed", t === "pf" ? "true" : "false");
     if (t === "pf") renderPf();
@@ -3084,11 +3230,12 @@ $("reload").addEventListener("click", refresh);
     tabs.classList.add(TODO_STYLE === "tab" ? "four" : "three");
     byId("tabSold").hidden = false; byId("tabSold").addEventListener("click", function () { showTab("sold"); });
     byId("tabPf").hidden = false; byId("tabPf").addEventListener("click", function () { showTab("pf"); });
-    tabs.classList.remove("four"); tabs.classList.add("five");
+    byId("tabWatch").hidden = false; byId("tabWatch").addEventListener("click", function () { showTab("watch"); });
+    tabs.classList.remove("four"); tabs.classList.add("six");
     var saved = "pl";
     try {
       var st = localStorage.getItem("kabuTab");
-      if (st === "cal" || (st === "log" && LOG_STYLE === "tab") || (st === "todo" && TODO_STYLE === "tab") || st === "sold" || st === "pf") saved = st;
+      if (st === "cal" || (st === "log" && LOG_STYLE === "tab") || (st === "todo" && TODO_STYLE === "tab") || st === "sold" || st === "pf" || st === "watch") saved = st;
     } catch (e) {}
     showTab(saved);
   } else if (LAYOUT === "stack") {

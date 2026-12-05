@@ -45,6 +45,28 @@ var SOLD = [
   { code: "NVDA", name: "エヌビディア", shares: 1, cost: 24694,   price: 22289, at: "2026-11-24T23:30:00+09:00", soldAt: "2026-12-05T04:20:00+09:00", usd: true, tmp: true },
   { code: "SNDK", name: "サンディスク", shares: 1, cost: 15320.5, price: 16932, at: "2026-12-03T23:40:00+09:00", soldAt: "2026-12-05T04:20:00+09:00", usd: true, tmp: true }
 ];
+// 気になっている株リスト。足すときは、ここに1つふやす（Claudeが書く分。どの端末でも見える）
+// date＝記入日、price＝記入した日の株価（円）、priceNote＝その株価がいつの値段か、goods＝主力商品、reasons＝理由（src と url は出典）
+var WATCH = [
+  { date: "2026-12-05", code: "4452", name: "花王", price: 4236, priceNote: "12/4 終値", goods: "アタック、ビオレ",
+    reasons: [
+      { t: "11/5の決算で、1〜9月の営業利益が前の年より28.1%増えました。", src: "kabutan", url: "https://kabutan.jp/stock/news?code=4452&b=k202611050131" },
+      { t: "7〜9月の営業利益は507億円で、市場の予想458億円を上回っています。", src: "note", url: "https://note.com/kabutabi2000/n/nf967d3ced5dc" },
+      { t: "日経平均が5.96%下げた11/6も、花王は2.3%安で済みました。荒れた日に下がりにくい株として買われています。", src: "note", url: "https://note.com/kabutabi2000/n/nf967d3ced5dc" }
+    ] },
+  { date: "2026-12-05", code: "9735", name: "セコム", price: 7787, priceNote: "12/4 終値", goods: "ホームセキュリティ",
+    reasons: [
+      { t: "11/11の決算で、8.3%減益の予想だった上期の利益が、17.4%増益になりました。", src: "kabutan", url: "https://kabutan.jp/stock/news?code=9735&b=k202611110126" },
+      { t: "11/25には、顧客情報の流出事件を受けて警備の需要が増えるとの見方から、ALSOKと一緒に高値をつけています。", src: "kabutan", url: "https://s.kabutan.jp/stocks/9735/news/" },
+      { t: "5月に決めた1,000億円の自社株買いが、来年2月まで続きます。", src: "kurabetter", url: "https://kurabetter.com/archives/22341" }
+    ] },
+  { date: "2026-12-05", code: "4901", name: "富士フイルム", price: 3942, priceNote: "12/4 終値", goods: "チェキ、アスタリフト",
+    reasons: [
+      { t: "きっかけは証券会社の評価で、UBS証券の目標株価が3,360円から4,670円に上がりました。", src: "kabutan", url: "https://kabutan.jp/stock/news?code=4901&b=n202611260482" },
+      { t: "評価を上げた理由は、データ保存用の磁気テープの需要が増えていることです。AI向けデータセンターで使われる製品です。", src: "kabutan", url: "https://kabutan.jp/stock/news?code=4901&b=n202611260482" },
+      { t: "注意点もあります。4〜9月の利益は前の年より12.1%減っています。業績より期待で上がっている面があります。", src: "kabutan", url: "https://kabutan.jp/stock/news?code=4901&b=k202611090100" }
+    ] }
+];
 
 // ===== メモ。足すときは、ここに1行ふやす =====
 var MEMOS = [
