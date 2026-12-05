@@ -1507,7 +1507,16 @@ function toYen(h, q) {
 var fastOk = false;          // 直近の更新で、まとめ取りが使えたか
 var DETAIL_PER_CYCLE = 4;    // 1回の更新で、出来高を取り直す銘柄の数（順番に回す）
 var detailIdx = 0, detailBusy = false;
+// まとめ取りは1回に20銘柄ほどまで。それより多いときは18銘柄ずつに分けて取り、合わせる
 async function fetchSparkRaw(codes, q) {
+  var out = {};
+  for (var i = 0; i < codes.length; i += 18) {
+    var part = await fetchSparkPart(codes.slice(i, i + 18), q);
+    for (var k in part) out[k] = part[k];
+  }
+  return out;
+}
+async function fetchSparkPart(codes, q) {
   var syms = codes.map(ysym);
   var url = "https://query1.finance.yahoo.com/v8/finance/spark?symbols=" + syms.join(",") + "&" + q + "&_=" + Date.now();
   var lastErr = new Error("取得できませんでした");
