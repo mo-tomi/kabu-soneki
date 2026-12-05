@@ -448,6 +448,39 @@
   .notice.show { display: block; }
   footer { margin-top: 18px; font-size: 11px; color: var(--sub); }
   footer p { margin: 4px 0; }
+  /* ===== 取引カレンダー ===== */
+  .tcal { padding: 14px 14px 12px; margin: 0 0 22px; }
+  .tcal h2 { margin: 0 0 8px; }
+  .tcal .tc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .tcal .tc-head b { font-size: 17px; font-weight: 700; }
+  .tcal .tc-nav { font: inherit; font-size: 16px; width: 40px; height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); cursor: pointer; }
+  .tcal .tc-nav:disabled { opacity: .3; cursor: default; }
+  .tcal .tc-now { margin: 0 0 10px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--series) 9%, transparent); font-size: 12.5px; line-height: 1.55; }
+  .tcal .tc-now b { font-weight: 700; }
+  .tcal .tc-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 10px 0 0; font-size: 11px; color: var(--sub); align-items: center; }
+  .tcal .tc-leg span { display: inline-flex; align-items: center; gap: 4px; }
+  .tcal .fv { font-style: normal; font-size: 9.5px; line-height: 1.35; padding: 0 3px; border-radius: 4px; background: var(--series); color: #fff; white-space: nowrap; font-weight: 700; }
+  .tcal .tc-det .fvl { display: flex; gap: 5px; align-items: baseline; }
+  .tcal .tc-det { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 12.5px; }
+  .tcal .tc-det .ttl { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .tcal .tc-det .ln { display: grid; grid-template-columns: 62px 1fr; gap: 6px; padding: 2px 0; }
+  .tcal .tc-det .ln em { font-style: normal; color: var(--sub); }
+  .tcal .tc-det .on { font-weight: 700; } .tcal .tc-det .off { color: var(--sub); }
+  .tcal .tc-note { margin: 8px 0 0; font-size: 11px; color: var(--sub); }
+  .tcal .tc-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .tcal .tc-wd { text-align: center; font-size: 11px; color: var(--sub); padding-bottom: 2px; }
+  .tcal .tc-cell { font: inherit; position: relative; min-height: 60px; padding: 3px 2px 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .tcal .tc-cell.blank { border: 0; background: transparent; cursor: default; }
+  .tcal .tc-cell .dn { font-size: 14px; font-weight: 700; line-height: 1.2; }
+  .tcal .tc-cell.off { background: color-mix(in srgb, var(--sub) 16%, transparent); border-color: transparent; color: var(--sub); }
+  .tcal .tc-cell.off .dn { font-weight: 500; }
+  .tcal .tc-cell .rest { font-size: 11px; line-height: 1.2; }
+  .tcal .tg { font-style: normal; font-size: 9.5px; line-height: 1.25; padding: 0 3px; border-radius: 4px; background: var(--warn-bg); color: var(--warn-ink); white-space: nowrap; font-weight: 600; }
+  .tcal .tc-cell .fv { margin-top: auto; }
+  .tcal .tc-cell.today { border: 2px solid var(--ink); }
+  .tcal .tc-cell.sel { box-shadow: 0 0 0 2px var(--series); }
+  .tcal .sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line); background: var(--card); }
+  .tcal .sw.off { background: color-mix(in srgb, var(--sub) 16%, transparent); border-color: transparent; }
 </style>
 </head>
 <body>
@@ -609,6 +642,7 @@
   </div>
 
   <section id="cal" class="calx" hidden>
+    <div id="tcal" class="tcal card"></div>
     <h2>決算カレンダー 2026年11月下旬〜12月</h2>
     <p class="lead">2026年11月20日時点の予定と株価です。発表日は変わることがあるので、直前に各社のIRページで確かめてください。</p>
     <div class="filters" role="group" aria-label="表示の切り替え">
@@ -1961,7 +1995,10 @@ function renderInfo(cost, value) {
 // 東証の休み（土日以外）。年末年始は12/31〜1/3
 var TSE_HOLIDAY_NAMES = {
   "2026-11-23": "勤労感謝の日", "2026-12-31": "年末年始", "2027-01-01": "元日",
-  "2027-01-11": "成人の日", "2027-02-11": "建国記念の日", "2027-02-23": "天皇誕生日", "2027-03-22": "春分の日の振替休日"
+  "2027-01-11": "成人の日", "2027-02-11": "建国記念の日", "2027-02-23": "天皇誕生日", "2027-03-22": "春分の日の振替休日",
+  "2027-04-29": "昭和の日", "2027-05-03": "憲法記念日", "2027-05-04": "みどりの日", "2027-05-05": "こどもの日",
+  "2027-07-19": "海の日", "2027-08-11": "山の日", "2027-09-20": "敬老の日", "2027-09-23": "秋分の日",
+  "2027-10-11": "スポーツの日", "2027-11-03": "文化の日", "2027-11-23": "勤労感謝の日", "2027-12-31": "年末年始"
 };
 var TSE_HOLIDAYS = Object.keys(TSE_HOLIDAY_NAMES);
 function jstParts(ms) {
@@ -2026,9 +2063,11 @@ function holidayNotice(now) {
 // 休場日と短縮取引（現地13:00まで）。現地の日付
 var US_HOLIDAY_NAMES = {
   "2026-11-26": "感謝祭", "2026-12-25": "クリスマス", "2027-01-01": "元日",
-  "2027-01-18": "キング牧師記念日", "2027-02-15": "大統領の日", "2027-03-26": "聖金曜日"
+  "2027-01-18": "キング牧師記念日", "2027-02-15": "大統領の日", "2027-03-26": "聖金曜日",
+  "2027-05-31": "メモリアルデー", "2027-06-18": "ジューンティーンスの振替", "2027-07-05": "独立記念日の振替",
+  "2027-09-06": "レイバーデー", "2027-11-25": "感謝祭", "2027-12-24": "クリスマスの振替"
 };
-var US_EARLY_CLOSE = { "2026-11-27": "感謝祭の翌日", "2026-12-24": "クリスマスイブ" };
+var US_EARLY_CLOSE = { "2026-11-27": "感謝祭の翌日", "2026-12-24": "クリスマスイブ", "2027-11-26": "感謝祭の翌日" };
 // 夏時間：2027年は3/14〜11/7（日本時間で1時間早くなる）
 function usOffsetH(ms) {
   var start = Date.UTC(2027, 2, 14, 7), end = Date.UTC(2027, 10, 7, 6);
@@ -2319,6 +2358,7 @@ $("reload").addEventListener("click", refresh);
     if (favs[c.code]) delete favs[c.code]; else favs[c.code] = Date.now();
     try { localStorage.setItem(FAV_KEY, JSON.stringify(favs)); } catch (e) {}
     renderCal();
+    renderTcal();
     if (!byId("nextCard").hidden) renderNext();
   }
   function favBtn(c) {
@@ -2473,6 +2513,144 @@ $("reload").addEventListener("click", refresh);
   byId("calFav").addEventListener("click", function () { setMode("fav"); });
   renderCal();
 
+  // ===== 取引カレンダー：市場が開いている日・休みの日と、「興味あり」にした会社の決算の日 =====
+  var TCAL_MIN = [2026, 11], TCAL_MAX = [2027, 12];   // 休場日の表（TSE_HOLIDAY_NAMES・US_HOLIDAY_NAMES）が入っている範囲
+  var tcYM = null, tcSel = null;
+  function p2(n) { return ("0" + n).slice(-2); }
+  function tcKey(y, m, d) { return y + "-" + p2(m) + "-" + p2(d); }
+  function tcDay(y, m, d) {
+    var k = tcKey(y, m, d), w = new Date(Date.UTC(y, m - 1, d)).getUTCDay(), we = w === 0 || w === 6;
+    return { key: k, y: y, m: m, d: d, w: w, t: Date.UTC(y, m - 1, d), we: we,
+      jp: !we && !TSE_HOLIDAY_NAMES[k], jpWhy: we ? WD[w] + "曜" : (TSE_HOLIDAY_NAMES[k] || ""),
+      us: !we && !US_HOLIDAY_NAMES[k], usWhy: we ? WD[w] + "曜" : (US_HOLIDAY_NAMES[k] || ""),
+      usEarly: !we && US_EARLY_CLOSE[k] ? US_EARLY_CLOSE[k] : "" };
+  }
+  function tcOfMs(t) { var q = new Date(t); return tcDay(q.getUTCFullYear(), q.getUTCMonth() + 1, q.getUTCDate()); }
+  function tcLabel(x) { return x.m + "/" + x.d + "（" + WD[x.w] + "）"; }
+  // 米国の取引時間を日本時間で（夏時間は1時間早い）
+  function tcUsHours(x) {
+    var s = usOffsetH(Date.UTC(x.y, x.m - 1, x.d, 17)) === -4;
+    return { open: s ? "22:30" : "23:30", close: x.usEarly ? (s ? "翌2:00" : "翌3:00") : (s ? "翌5:00" : "翌6:00") };
+  }
+  function tcEarn() {
+    var m = {}, held = {};
+    HOLDINGS.forEach(function (h) { held[h.code] = 1; });
+    DAYS.forEach(function (d) {
+      if (!d.date) return;
+      var e = m[d.date] || (m[d.date] = { n: 0, held: [], fav: [] });
+      d.items.forEach(function (c) { e.n++; if (held[c.code]) e.held.push(c.name); if (isFav(c)) e.fav.push(c); });
+    });
+    return m;
+  }
+  function tcNow() {
+    var today = tcOfMs(todayJst()), box = mk("p", "tc-now");
+    function next(side) { for (var i = 1; i < 20; i++) { var x = tcOfMs(todayJst() + i * 86400000); if (x[side]) return x; } return null; }
+    var h = tcUsHours(today), usLive = false, nowMs = Date.now();
+    try { var ep = etParts(nowMs); usLive = usTradingDay(nowMs) && ep.min >= 570 && ep.min < usClose(nowMs); } catch (e) {}
+    box.appendChild(mk("b", "", "今日 " + tcLabel(today)));
+    box.appendChild(document.createTextNode("　日本：" + (today.jp ? "取引あり（9:00〜15:30）" : "休み") +
+      "　米国：" + (today.us ? (today.usEarly ? "短縮（" : "取引あり（") + h.open + "〜" + h.close + "）" : "休み") + (usLive && !today.us ? "（前日ぶんが朝まで取引中）" : "")));
+    if (!today.jp || !today.us) {
+      var nj = next("jp"), nu = next("us"), parts2 = [];
+      if (!today.jp && nj) parts2.push("日本 " + tcLabel(nj) + "9:00〜");
+      if (!today.us && nu) parts2.push("米国 " + tcLabel(nu) + tcUsHours(nu).open + "〜");
+      box.appendChild(mk("br"));
+      var nb = mk("b", "", "次の取引日"); nb.style.whiteSpace = "nowrap"; box.appendChild(nb);
+      parts2.forEach(function (t) { box.appendChild(document.createTextNode(" ")); var sp = mk("span", "", "\u2002" + t); sp.style.whiteSpace = "nowrap"; box.appendChild(sp); });
+    }
+    return box;
+  }
+  function tcStatus(x, side) {
+    if (side === "jp") return x.jp ? { on: true, text: "取引あり", hours: "9:00〜15:30" } : { on: false, text: "休み" + (x.we ? "" : "（" + x.jpWhy + "）") };
+    var h = tcUsHours(x);
+    if (!x.us) return { on: false, text: "休み" + (x.we ? "" : "（" + x.usWhy + "）") };
+    return { on: true, early: !!x.usEarly, text: x.usEarly ? "短縮（" + x.usEarly + "）" : "取引あり", hours: h.open + "〜" + h.close };
+  }
+  // 選んだ日のくわしい説明
+  function tcDetail(x, earn) {
+    var box = mk("div", "tc-det"), er = earn[x.key];
+    box.appendChild(mk("div", "ttl", tcLabel(x) + (x.t === todayJst() ? "　今日" : "")));
+    [["jp", "日本"], ["us", "米国"]].forEach(function (s) {
+      var st = tcStatus(x, s[0]), ln = mk("div", "ln");
+      ln.appendChild(mk("em", "", s[1]));
+      ln.appendChild(mk("div", st.on ? "on" : "off", st.text + (st.hours ? "　" + st.hours : "")));
+      box.appendChild(ln);
+    });
+    if (er) {
+      var ln2 = mk("div", "ln"); ln2.appendChild(mk("em", "", "決算"));
+      ln2.appendChild(mk("div", "", er.n + "社" + (er.held.length ? "（持ち株：" + er.held.join("・") + "）" : "")));
+      box.appendChild(ln2);
+      if (er.fav.length) {
+        var ln3 = mk("div", "ln"); ln3.appendChild(mk("em", "", "興味あり"));
+        var v3 = mk("div", "");
+        er.fav.forEach(function (c) {
+          var one = mk("div", "fvl"); one.appendChild(mk("span", "fv", "★"));
+          one.appendChild(document.createTextNode(c.name + "（" + KIND[c.kind].label + (c.time ? "・" + c.time + " 発表" : "") + "）"));
+          v3.appendChild(one);
+        });
+        ln3.appendChild(v3); box.appendChild(ln3);
+      }
+    }
+    return box;
+  }
+  function tcMonthDays(y, m) {
+    var n = new Date(Date.UTC(y, m, 0)).getUTCDate(), a = [];
+    for (var d = 1; d <= n; d++) a.push(tcDay(y, m, d));
+    return a;
+  }
+  function tcPick(key) { tcSel = key; renderTcal(); }
+  function tcGrid(days, earn, today) {
+    var g = mk("div", "tc-grid");
+    ["月", "火", "水", "木", "金", "土", "日"].forEach(function (w) { g.appendChild(mk("div", "tc-wd", w)); });
+    for (var i = 0; i < (days[0].w + 6) % 7; i++) g.appendChild(mk("div", "tc-cell blank"));
+    days.forEach(function (x) {
+      var both = !x.jp && !x.us, er = earn[x.key], nf = er ? er.fav.length : 0;
+      var c = mk("button", "tc-cell" + (both ? " off" : "") + (x.t === today ? " today" : "") + (x.key === tcSel ? " sel" : ""));
+      c.type = "button";
+      c.setAttribute("aria-label", tcLabel(x) + " 日本" + (x.jp ? "取引あり" : "休み") + " 米国" + (x.us ? "取引あり" : "休み") + (nf ? " 興味ありの決算" + nf + "社" : ""));
+      c.appendChild(mk("span", "dn num", String(x.d)));
+      if (both) c.appendChild(mk("span", "rest", "休み"));
+      else {
+        if (!x.jp) c.appendChild(mk("span", "tg", "日本休み"));
+        if (!x.us) c.appendChild(mk("span", "tg", "米国休み"));
+        if (x.usEarly) c.appendChild(mk("span", "tg", "米国短縮"));
+      }
+      if (nf) c.appendChild(mk("span", "fv", "★決算" + (nf > 1 ? "×" + nf : "")));
+      c.addEventListener("click", function () { tcPick(x.key); });
+      g.appendChild(c);
+    });
+    return g;
+  }
+  function renderTcal() {
+    var box = byId("tcal"); if (!box) return;
+    var today = todayJst(), td = tcOfMs(today);
+    if (!tcYM) tcYM = [td.y, td.m];
+    if (!tcSel) tcSel = td.key;
+    var y = tcYM[0], m = tcYM[1], days = tcMonthDays(y, m), earn = tcEarn();
+    box.textContent = "";
+    box.appendChild(mk("h2", "", "取引カレンダー"));
+    box.appendChild(tcNow());
+    var head = mk("div", "tc-head"), prev = mk("button", "tc-nav", "‹"), nextB = mk("button", "tc-nav", "›");
+    prev.type = nextB.type = "button"; prev.setAttribute("aria-label", "前の月"); nextB.setAttribute("aria-label", "次の月");
+    prev.disabled = y * 12 + m <= TCAL_MIN[0] * 12 + TCAL_MIN[1]; nextB.disabled = y * 12 + m >= TCAL_MAX[0] * 12 + TCAL_MAX[1];
+    function move(k) { var n = y * 12 + (m - 1) + k; tcYM = [Math.floor(n / 12), n % 12 + 1]; renderTcal(); }
+    prev.addEventListener("click", function () { move(-1); }); nextB.addEventListener("click", function () { move(1); });
+    head.appendChild(prev); head.appendChild(mk("b", "num", y + "年" + m + "月")); head.appendChild(nextB);
+    box.appendChild(head);
+    var leg = mk("div", "tc-leg");
+    function legItem(node, text) { var s = mk("span", ""); s.appendChild(node); s.appendChild(document.createTextNode(text)); leg.appendChild(s); }
+    box.appendChild(tcGrid(days, earn, today));
+    legItem(mk("i", "sw"), "取引あり"); legItem(mk("i", "sw off"), "日本も米国も休み");
+    legItem(mk("i", "tg", "日本休み"), "片方だけ休み");
+    legItem(mk("i", "fv", "★決算"), "「興味あり」にした会社の決算");
+    box.appendChild(leg);
+    var sel = null; days.forEach(function (x) { if (x.key === tcSel) sel = x; });
+    if (sel) box.appendChild(tcDetail(sel, earn));
+    box.appendChild(mk("p", "tc-note", "米国の時間は日本時間です。米国の取引は、その日の夜から翌朝まで続きます。"));
+  }
+  renderTcal();
+
+
   // 並べ方
   var tabs = byId("tabs"), pl = byId("pagePl"), cal = byId("cal"), next = byId("nextCard");
   function showTab(t) {
@@ -2484,6 +2662,7 @@ $("reload").addEventListener("click", refresh);
     byId("tabCal").setAttribute("aria-pressed", t === "cal" ? "true" : "false");
     byId("tabLog").setAttribute("aria-pressed", t === "log" ? "true" : "false");
     if (t === "log") renderLog();
+    if (t === "cal") renderTcal();   // 日付が変わっていても今日の枠が合うように描き直す
     try { localStorage.setItem("kabuTab", t); } catch (e) {}
     if (t === "pl") window.dispatchEvent(new Event("resize"));   // グラフの幅を測り直す
   }
