@@ -2093,9 +2093,9 @@ function buildRows() {
     var h = HOLDINGS[i];
     html +=
       '<div class="row" id="row-' + h.code + '">' +
-        '<div><div class="name">' + h.name + '</div>' +
-        '<div class="meta num">' + h.code + '・' + h.shares + '株・買値 ' + pyen(h.cost) + (h.tmp ? '（仮）' : '') + '</div></div>' +
+        '<div><div class="name">' + h.name + '</div></div>' +
         '<div><div class="pl num flat" data-f="pl">—</div><div class="plpct num flat" data-f="plpct">&nbsp;</div>' + gainSide(h) + '</div>' +
+        '<div class="vols csum num"><span>買った金額 <b>' + yen(h.cost * h.shares) + '</b>（' + pyen(h.cost) + ' × ' + h.shares + '株）' + (h.tmp ? '（仮）' : '') + '</span></div>' +
         '<div class="price num" data-f="price">株価を取得中…</div>' +
         '<div class="vols num" data-f="vols"></div>' +
         '<div class="lines num" data-f="lines">' +
@@ -2109,13 +2109,14 @@ function buildRows() {
 }
 
 // ===== 保有株の並び替え（売買代金・出来高・株価） =====
+var SHOW_VOLUME = false;   // 12/7：出来高は一旦かくす（並び順のボタンと、各カードの表示）。戻すときは true
 var SORT_KEYS = [
   { k: "none",  label: "買った順" },
   { k: "turn",  label: "売買代金" },
   { k: "vol",   label: "出来高" },
   { k: "price", label: "株価" },
   { k: "pl",    label: "利益" }
-];
+].filter(function (o) { return SHOW_VOLUME || o.k !== "vol"; });
 var sortKey = "none", sortDesc = true;
 try {
   var sv = JSON.parse(localStorage.getItem("kabuSort") || "null");
@@ -2238,7 +2239,7 @@ function render() {
       '<span>' + hhmm(new Date(q.time * 1000)) + ' 時点' + (failed[h.code] ? '（更新失敗・前回の値）' : '') + '</span>';
 
     row.querySelector('[data-f="vols"]').innerHTML =
-      '<span>出来高 <b>' + fmtVol(q.vol) + '</b></span>' +
+      (SHOW_VOLUME ? '<span>出来高 <b>' + fmtVol(q.vol) + '</b></span>' : '') +
       '<span>売買代金 <b>' + fmtTurn(q.turn) + '</b></span>';
 
     // 売りライン
