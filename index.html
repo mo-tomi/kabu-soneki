@@ -162,6 +162,7 @@
   .todo-list li.done .tt { text-decoration: line-through; text-decoration-thickness: 1px; }
   .todo-list .tn { font-size: 12px; color: var(--sub); margin-top: 2px; }
   .todo-list .divider { display: block; font-size: 11px; color: var(--sub); padding: 14px 0 4px; border-top: 1px solid var(--line); }
+  .todo-list button.done-toggle { width: 100%; text-align: left; font: inherit; font-size: 12px; color: var(--sub); background: transparent; border: 0; border-top: 1px solid var(--line); padding: 14px 0 10px; cursor: pointer; }
   .todo-empty { font-size: 12px; color: var(--sub); margin: 8px 0 0; }
   .todo-empty[hidden] { display: none; }
   #pageTodo h1 { margin-top: 4px; }
@@ -1598,9 +1599,13 @@ function renderTodos() {
     open.forEach(function (t) { ul.appendChild(todoLi(t)); });
     if (done.length) {
       var dv = document.createElement("li"); dv.className = "divider-li"; dv.style.cssText = "display:block;padding:0;border:0";
-      var sp = document.createElement("span"); sp.className = "divider num"; sp.textContent = "終わったこと（" + done.length + "）";
+      // 終わったことは畳んでおく。押すと開く
+      var sp = document.createElement("button"); sp.type = "button"; sp.className = "divider done-toggle num";
+      sp.setAttribute("aria-expanded", showDone ? "true" : "false");
+      sp.textContent = "終わったこと（" + done.length + "）" + (showDone ? " ▾" : " ▸");
+      sp.addEventListener("click", function () { showDone = !showDone; renderTodos(); });
       dv.appendChild(sp); ul.appendChild(dv);
-      done.sort(function (a, b) { return b.done - a.done; }).forEach(function (t) { ul.appendChild(todoLi(t)); });
+      if (showDone) done.sort(function (a, b) { return b.done - a.done; }).forEach(function (t) { ul.appendChild(todoLi(t)); });
     }
   }
   $("todoEmpty").hidden = todos.length > 0;
@@ -1729,7 +1734,7 @@ function setupNots() {
   }
   renderNots();
 }
-var showMoved = false, movedN = 0;
+var showMoved = false, movedN = 0, showDone = false;
 function setupTodos() {
   $("todoForm").addEventListener("submit", function (e) {
     e.preventDefault(); addTodo($("todoInput").value, "", ""); $("todoInput").value = "";
