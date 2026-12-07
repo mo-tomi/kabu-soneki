@@ -3612,7 +3612,7 @@ $("reload").addEventListener("click", refresh);
       };
     } else if (NAV_STYLE === "bottom") {
       tabs.hidden = true; document.body.classList.add("has-bnav");
-      var bn = mk("nav", "bnav"), inn = mk("div", "in"), main4 = ["pl", "pf", "cal", "sold"], rest = PAGES.filter(function (p) { return main4.indexOf(p.t) < 0; });
+      var bn = mk("nav", "bnav"), inn = mk("div", "in"), main4 = ["pl", "cal", "sold"], rest = PAGES.filter(function (p) { return main4.indexOf(p.t) < 0; });
       bn.setAttribute("aria-label", "画面の切り替え");
       var sheetB = navSheet("そのほかのページ", rest, false);
       main4.forEach(function (t) {
@@ -3628,7 +3628,6 @@ $("reload").addEventListener("click", refresh);
       tabsAfterShow = function (t) {
         var inMain = main4.indexOf(t) >= 0;
         [].forEach.call(inn.children, function (b) { var k = b.getAttribute("data-t"); b.setAttribute("aria-pressed", (k === t || (k === "more" && !inMain)) ? "true" : "false"); });
-        mb.lastChild.textContent = inMain ? "その他" : pageOf(t).name;
         sheetB.mark(t);
       };
     } else if (NAV_STYLE === "title") {
