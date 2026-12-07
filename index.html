@@ -690,7 +690,7 @@
   .cfoot { display: flex; gap: 14px; margin-top: 8px; }
   /* C：ゲージ */
   .cline { display: flex; flex-wrap: wrap; gap: 2px 12px; }
-  .cg { margin-top: 10px; }
+  .cg { margin-top: 14px; }
   .cg .gnow { position: relative; height: 22px; }
   .cg .gnow span { position: absolute; bottom: 5px; white-space: nowrap; font-size: 11px; font-weight: 700; line-height: 1; padding: 4px 7px; border-radius: 6px; color: #fff; background: var(--ink); }
   .cg .gnow span.up { background: var(--up); } .cg .gnow span.down { background: var(--down); }
@@ -2164,12 +2164,10 @@ function cardBody(h, q) {
     var span = hi - lo, pos = has ? Math.max(0, Math.min(1, (q.price - lo) / span)) * 100 : 0;
     var buyPos = (h.cost - lo) / span * 100, z0 = (hi0 - lo) / span * 100;
     var fillL = Math.min(pos, buyPos), fillW = Math.abs(pos - buyPos), dir = has ? cls(Math.round((q.price - h.cost) * 100)) : "flat";
-    var tipAlign = pos < 14 ? 'left:0' : pos > 86 ? 'right:0' : 'left:' + pos.toFixed(1) + '%;transform:translateX(-50%)';
     return '<div class="cline"><span>' + calc + ' ＝ <b>' + yen(cost) + '</b></span>' +
       '<span data-k="price">株価 <b>' + priceTxt + '</b>' + (sub.length ? '（' + sub.join('・') + '）' : '') + '</span>' +
       '<span data-k="turn">売買代金 <b>' + turnTxt + '</b></span></div>' +
       '<div class="cg">' +
-        '<div class="gnow">' + (has ? '<span class="' + dir + '" style="' + tipAlign + '">いま ' + priceTxt + '</span>' : '') + '</div>' +
         '<div class="track"><div class="zone" style="left:' + z0.toFixed(1) + '%"></div>' +
           (has ? '<div class="fill ' + dir + '" style="left:' + fillL.toFixed(1) + '%;width:' + fillW.toFixed(1) + '%"></div>' : '') +
           '<div class="buy" style="left:' + buyPos.toFixed(1) + '%"></div>' +
