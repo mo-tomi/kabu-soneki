@@ -866,7 +866,7 @@
 
   <footer>
     <p>赤がプラス、緑がマイナスです（証券会社の画面と同じ色づかい）。</p>
-    <p>売りラインは、買値から−20%と、+10〜15%の株価です。届いても自動では売られません。</p>
+    <p>損切りラインは買値から−20%（株によっては−5%）、利確ラインは+10〜15%の株価です。届いても自動では売られません。</p>
     <p>株価は無料の非公式データで、実際より15〜20分ほど遅れます。データ元の都合で止まることがあります。</p>
     <p>正確な損益は楽天証券の「保有商品一覧」で確認してください。</p>
   </footer>
@@ -944,11 +944,11 @@ if (typeof NOT_SEED === "undefined") var NOT_SEED = [];
 if (typeof DIARY === "undefined") var DIARY = [];
 if (typeof MEMOS === "undefined") var MEMOS = [];
 if (typeof SOLD === "undefined") var SOLD = [];
-var SELL_DOWN = -0.20;  // 下の売りライン：買値から−20%（11/25に−10%→−35%、12/3に−20%へ変更）
+var SELL_DOWN = -0.20;  // 損切りライン（12/7までの呼び名は「下の売りライン」）：買値から−20%（11/25に−10%→−35%、12/3に−20%へ変更）
 // 銘柄ごとに下の売りラインを変えたいときは、保有株に down: -0.05 のように書く（書いていなければ上の SELL_DOWN）
 function downOf(h) { return typeof h.down === "number" ? h.down : SELL_DOWN; }
 function downLabel(h) { return typeof h.down === "number" ? '（' + Math.round(h.down * 100) + '%）' : ''; }
-var SELL_UP_FROM = 0.10; // 上の売りライン：買値から+10%〜+15%のあいだで売る（11/30に+20%→+15〜20%、12/2に+10〜15%へ変更）
+var SELL_UP_FROM = 0.10; // 利確ライン（12/7までの呼び名は「上の売りライン」「売り目安」）：買値から+10%〜+15%のあいだで売る（11/30に+20%→+15〜20%、12/2に+10〜15%へ変更）
 var SELL_UP = 0.15;
 var GAIN_STYLE = "side";  // 売りゾーンで売ったときの利益額の見せ方："line"=売りラインの行に書く / "side"=損益の数字の下 / "bar"=ゲージ
 var PURCHASED_AT = "2026-11-20T10:57:00+09:00";  // 買った日時（グラフの始点）
@@ -2119,7 +2119,7 @@ function gainSpan(h) {
 function gainSide(h) {
   if (GAIN_STYLE !== "side") return "";
   var g = gainAt(h);
-  return '<div class="gain num">売り目安 <b>+' + yen(g[0]) + '〜+' + yen(g[1]) + '</b></div>';
+  return '<div class="gain num">利確ライン <b>+' + yen(g[0]) + '〜+' + yen(g[1]) + '</b></div>';
 }
 function gainBar(h) {
   if (GAIN_STYLE !== "bar") return "";
@@ -2138,7 +2138,7 @@ function cardBody(h, q) {
   var cost = h.cost * h.shares, g = gainAt(h);
   var calc = pyen(h.cost) + ' × ' + h.shares + '株' + (h.tmp ? '（仮）' : '');
   var lo = Math.round(h.cost * (1 + downOf(h))), hi0 = Math.round(h.cost * (1 + SELL_UP_FROM)), hi = Math.round(h.cost * (1 + SELL_UP));
-  var loName = '下の売りライン' + downLabel(h), gainTxt = '+' + yen(g[0]) + '〜+' + yen(g[1]);
+  var loName = '損切りライン' + downLabel(h), gainTxt = '+' + yen(g[0]) + '〜+' + yen(g[1]);
   var has = !!q, priceTxt = has ? pyen(q.price) : '—', timeTxt = '', usdTxt = '', dayTxt = '', turnTxt = has ? fmtTurn(q.turn) : '—', leftTxt = '', badge = '';
   if (has) {
     timeTxt = hhmm(new Date(q.time * 1000)) + ' 時点' + (failed[h.code] ? '（更新失敗・前回の値）' : '');
@@ -2147,7 +2147,7 @@ function cardBody(h, q) {
     if (day !== null) dayTxt = '前日比 <b class="' + cls(day) + '">' + signedPct(day) + '</b>';
     var hitLo = q.price <= lo, hitHi = q.price >= hi0;
     leftTxt = hitLo ? '' : 'あと ' + yen(q.price - lo);
-    badge = hitLo ? '<span class="badge">売りラインに到達</span>' : hitHi ? '<span class="badge">' + (q.price >= hi ? '+' + Math.round(SELL_UP * 100) + '%を超えた' : '売りゾーン（+' + Math.round(SELL_UP_FROM * 100) + '〜' + Math.round(SELL_UP * 100) + '%）の中') + '</span>' : '';
+    badge = hitLo ? '<span class="badge">損切りラインに到達</span>' : hitHi ? '<span class="badge">' + (q.price >= hi ? '+' + Math.round(SELL_UP * 100) + '%を超えた' : '利確ライン（+' + Math.round(SELL_UP_FROM * 100) + '〜' + Math.round(SELL_UP * 100) + '%）の中') + '</span>' : '';
   } else {
     timeTxt = failed[h.code] ? "株価を取得できませんでした" : "株価を取得中…";
   }
@@ -2156,12 +2156,12 @@ function cardBody(h, q) {
     return '<div class="ctiles">' +
       '<div><em>買った金額</em><b>' + yen(cost) + '</b><i>' + calc + '</i></div>' +
       '<div data-k="price"><em>いまの株価</em><b>' + priceTxt + '</b><i>' + (usdTxt ? usdTxt + '<br>' : '') + timeTxt + '</i></div>' +
-      '<div><em>売り目安</em><b class="gv">' + gainTxt + '</b><i>株価 ' + yen(hi0) + '〜' + yen(hi) + '</i></div>' +
+      '<div><em>利確ライン</em><b class="gv">' + gainTxt + '</b><i>株価 ' + yen(hi0) + '〜' + yen(hi) + '</i></div>' +
       '<div><em>' + loName + '</em><b>' + yen(lo) + '</b><i>' + (leftTxt || '&nbsp;') + '</i></div>' +
     '</div><div class="cfoot"><span data-k="turn">売買代金 <b>' + turnTxt + '</b></span>' + (dayTxt ? '<span>' + dayTxt + '</span>' : '') + '</div>' + badge;
   }
   if (CARD_STYLE === "gauge") {
-    // 帯：左端＝下の売りライン、右端＝売り目安の上限。縦線＝買値、赤い部分＝売り目安、丸＝いまの株価
+    // 帯：左端＝損切りライン、右端＝利確ラインの上限。縦線＝買値、赤い部分＝利確ライン、丸＝いまの株価
     var span = hi - lo, pos = has ? Math.max(0, Math.min(1, (q.price - lo) / span)) * 100 : 0;
     var buyPos = (h.cost - lo) / span * 100, z0 = (hi0 - lo) / span * 100;
     var fillL = Math.min(pos, buyPos), fillW = Math.abs(pos - buyPos), dir = has ? cls(Math.round((q.price - h.cost) * 100)) : "flat";
@@ -2176,7 +2176,7 @@ function cardBody(h, q) {
         '<div class="scale"><span style="left:0">' + Math.round(downOf(h) * 100) + '%</span>' +
           '<span style="left:' + buyPos.toFixed(1) + '%;transform:translateX(-50%)">買値</span>' +
           '<span style="right:0">+' + Math.round(SELL_UP_FROM * 100) + '〜' + Math.round(SELL_UP * 100) + '%</span></div>' +
-        '<div class="lab"><span>' + loName + '<b class="lv">' + signedYen(Math.round(cost * downOf(h))) + '</b>株価 ' + yen(lo) + '</span><span>売り目安<b class="gv">' + gainTxt + '</b>株価 ' + yen(hi0) + '〜' + yen(hi) + '</span></div>' +
+        '<div class="lab"><span>' + loName + '<b class="lv">' + signedYen(Math.round(cost * downOf(h))) + '</b>株価 ' + yen(lo) + '</span><span>利確ライン<b class="gv">' + gainTxt + '</b>株価 ' + yen(hi0) + '〜' + yen(hi) + '</span></div>' +
       '</div>' + badge;
   }
   // table
@@ -2185,7 +2185,7 @@ function cardBody(h, q) {
     '<dt>いまの株価</dt><dd data-k="price"><b>' + priceTxt + '</b><small>' + sub.join('・') + '</small></dd>' +
     '<dt>売買代金</dt><dd data-k="turn"><b>' + turnTxt + '</b></dd>' +
     '<div class="sep"></div>' +
-    '<dt>売り目安</dt><dd><b style="color:var(--up)">' + gainTxt + '</b></dd>' +
+    '<dt>利確ライン</dt><dd><b style="color:var(--up)">' + gainTxt + '</b></dd>' +
     '<dt>' + loName + '</dt><dd><b>' + yen(lo) + '</b>' + (leftTxt ? '<small>' + leftTxt + '</small>' : '') + '</dd>' +
   '</dl>' + badge;
 }
@@ -2357,7 +2357,7 @@ function render() {
   var notice = $("notice"), msgs = [];
   var anyFailed = false;
   for (var k in failed) { if (failed[k]) anyFailed = true; }
-  if (anyHit) msgs.push("売りラインに届いた銘柄があります。この画面は15〜20分遅れなので、実際の株価は楽天証券で確認してください。");
+  if (anyHit) msgs.push("損切りラインか利確ラインに届いた銘柄があります。この画面は15〜20分遅れなので、実際の株価は楽天証券で確認してください。");
   if (anyFailed) msgs.push("一部の株価を取得できませんでした。次の更新でもう一度試します。");
   if (oldest !== null && (Date.now() / 1000 - oldest) > 45 * 60) {
     msgs.push("株価が " + hhmm(new Date(oldest * 1000)) + " から動いていません。昼休み（11:30〜12:30）か、取引時間外（15:30以降・土日祝）です。");
