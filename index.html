@@ -2214,7 +2214,7 @@ function cardBody(h, q) {
     }
     if (V === "B") {   // 3つの数字を横に並べる
       return '<div class="v-stats"><div><em>買った金額</em><b>' + yen(cost) + '</b><i>' + calc + '</i></div>' +
-        '<div data-k="price"><em>いまの株価</em><b>' + priceTxt + '</b><i>' + (has && q.usd ? '$' + q.usd.toFixed(2) + '・' : '') + timeTxt + '</i></div>' +
+        '<div data-k="price"><em>いまの株価</em><b>' + priceTxt + '</b><i>' + (has && q.usd ? '$' + q.usd.toFixed(2) + '・' + timeTxt.replace(' 時点', '') : timeTxt) + '</i></div>' +
         '<div data-k="turn"><em>売買代金</em><b>' + turnTxt + '</b><i>' + (has && q.usd ? '1ドル' + q.fx.toFixed(1) + '円' : '&nbsp;') + '</i></div></div>' +
         '<div class="cg">' + track + scale + lab + '</div>' + badge;
     }
