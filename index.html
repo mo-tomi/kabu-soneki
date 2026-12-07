@@ -648,6 +648,20 @@
   /* メモのページ（損益から「その他」へ移した） */
   #pageMemo #memoTitle { display: none; }
   #pageMemo .memo { margin-top: 0; }
+
+  /* ===== やらないこと・辞めたこと ===== */
+  .notcard .not-list li { align-items: flex-start; }
+  .not-mark { flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 6px; background: color-mix(in srgb, var(--sub) 16%, transparent); position: relative; }
+  .not-mark::before, .not-mark::after { content: ""; position: absolute; left: 5px; right: 5px; top: 9px; height: 2px; border-radius: 2px; background: var(--sub); transform: rotate(45deg); }
+  .not-mark::after { transform: rotate(-45deg); }
+  .not-list .nb { flex: 1; min-width: 0; }
+  .not-del { flex: none; font: inherit; font-size: 12px; color: var(--sub); background: transparent; border: 0; padding: 2px 0 2px 8px; cursor: pointer; }
+  #pageTodo .notcard.below { margin-top: 12px; }
+  .not-seg { display: flex; gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 12px; background: color-mix(in srgb, var(--sub) 14%, transparent); }
+  .not-seg button { flex: 1; font: inherit; font-size: 14px; font-weight: 600; color: var(--sub); background: transparent; border: 0; border-radius: 9px; padding: 8px 4px; cursor: pointer; }
+  .not-seg button.on { color: var(--ink); background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .not-seg button b { font-weight: 600; opacity: .7; margin-left: 2px; }
+  #pageNot .notcard { margin-top: 0; }
 </style>
 </head>
 <body>
@@ -874,12 +888,13 @@
   <input type="file" id="logFile" accept=".json,application/json" hidden>
 </main>
 
-<script src="data.js?v=b65d9fc27d"></script>
+<script src="data.js?v=c5fbffb152"></script>
 <script>
 var REFRESH_SEC = 60;   // 何秒ごとに取りにいくか
 // データの読み込みが古いまま（ブラウザが前の data.js を覚えている）でも、ページが止まらないようにする
 if (typeof WATCH === "undefined") var WATCH = [];
 if (typeof TODO_SEED === "undefined") var TODO_SEED = [];
+if (typeof NOT_SEED === "undefined") var NOT_SEED = [];
 if (typeof DIARY === "undefined") var DIARY = [];
 if (typeof MEMOS === "undefined") var MEMOS = [];
 if (typeof SOLD === "undefined") var SOLD = [];
@@ -1625,6 +1640,95 @@ function renderTodos() {
   $("memoList").classList.toggle("show-moved", showMoved);
   $("memoNone").hidden = !(movedN === lis.length && lis.length > 0 && !showMoved);
 }
+// ===== やらないこと・辞めたこと（サイトの欄から足した分は、その端末のブラウザに保存。チャットから足した分は NOT_SEED） =====
+var NOT_STYLE = "below";   // 置き場所："below"=やることの下 / "seg"=やることの中で切り替え / "page"=専用のページ
+var NOT_KEY = "kabuNot.v1";
+var nots = [];
+try { nots = JSON.parse(localStorage.getItem(NOT_KEY) || "[]") || []; } catch (e) { nots = []; }
+function saveNots() { try { localStorage.setItem(NOT_KEY, JSON.stringify(nots.filter(function (t) { return !t.seed; }))); } catch (e) {} }
+function notAll() {
+  var a = NOT_SEED.map(function (x) {
+    var p = String(x.date || "").split("/");
+    return { id: x.id, text: x.text, note: x.note || "", at: p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2], 12).getTime() : 0, seed: true };
+  });
+  return a.concat(nots).sort(function (x, y) { return y.at - x.at; });
+}
+function addNot(text) {
+  text = (text || "").trim();
+  if (!text) return;
+  nots.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text: text, note: "", at: Date.now() });
+  saveNots(); renderNots();
+}
+function delNot(id) {
+  nots = nots.filter(function (t) { return t.id !== id; });
+  saveNots(); renderNots();
+}
+function renderNots() {
+  var ul = $("notList"); if (!ul) return;
+  var all = notAll();
+  ul.innerHTML = "";
+  all.forEach(function (t) {
+    var li = document.createElement("li");
+    li.appendChild(pfEl("span", "not-mark"));
+    var box = pfEl("div", "nb");
+    box.appendChild(pfEl("div", "tt", t.text));
+    if (t.note) box.appendChild(pfEl("div", "tn", t.note));
+    box.appendChild(pfEl("div", "tm num", mdText(t.at) + " に決めた"));
+    li.appendChild(box);
+    if (!t.seed) {
+      var del = pfEl("button", "not-del", "消す"); del.type = "button";
+      del.addEventListener("click", function () { delNot(t.id); });
+      li.appendChild(del);
+    }
+    ul.appendChild(li);
+  });
+  $("notEmpty").hidden = all.length > 0;
+  $("notCount").textContent = all.length ? all.length + "件" : "";
+  if ($("segNotN")) $("segNotN").textContent = all.length || "";
+}
+function setupNots() {
+  var card = pfEl("section", "card todo notcard"); card.id = "notCard";
+  var head = pfEl("div", "todo-head");
+  head.appendChild(pfEl("h2", "", "やらないこと・辞めたこと"));
+  var cnt = pfEl("span", "todo-count num"); cnt.id = "notCount"; head.appendChild(cnt);
+  card.appendChild(head);
+  var form = pfEl("form", "todo-form"); form.autocomplete = "off";
+  var inp = document.createElement("input"); inp.type = "text"; inp.maxLength = 120; inp.id = "notInput";
+  inp.placeholder = "やらないこと、辞めたことを書く";
+  var btn = pfEl("button", "", "追加"); btn.type = "submit";
+  form.appendChild(inp); form.appendChild(btn);
+  form.addEventListener("submit", function (e) { e.preventDefault(); addNot(inp.value); inp.value = ""; });
+  card.appendChild(form);
+  var ul = pfEl("ul", "todo-list not-list"); ul.id = "notList"; card.appendChild(ul);
+  var em = pfEl("p", "todo-empty", "まだありません。上の欄に書くと、ここに残ります。"); em.id = "notEmpty"; card.appendChild(em);
+  var body = $("todoTabBody");
+  if (NOT_STYLE === "page" && $("notPageBody")) {
+    $("notPageBody").appendChild(card);
+  } else if (NOT_STYLE === "seg") {
+    var seg = pfEl("div", "not-seg"), b1 = pfEl("button", "", "やること "), b2 = pfEl("button", "", "やらないこと ");
+    b1.type = "button"; b2.type = "button";
+    var n1 = pfEl("b", "num"); n1.id = "segTodoN2"; b1.appendChild(n1);
+    var n2 = pfEl("b", "num"); n2.id = "segNotN"; b2.appendChild(n2);
+    seg.appendChild(b1); seg.appendChild(b2);
+    body.insertBefore(seg, body.firstChild);
+    body.appendChild(card);
+    var view = "todo";
+    try { view = localStorage.getItem("kabuTodoView") || "todo"; } catch (e) {}
+    function setV(v) {
+      view = v; $("todoCard").hidden = v !== "todo"; card.hidden = v !== "not";
+      b1.classList.toggle("on", v === "todo"); b2.classList.toggle("on", v === "not");
+      var open = todos.filter(function (t) { return !t.done; }).length; n1.textContent = open || "";
+      try { localStorage.setItem("kabuTodoView", v); } catch (e) {}
+    }
+    b1.addEventListener("click", function () { setV("todo"); });
+    b2.addEventListener("click", function () { setV("not"); });
+    setV(view === "not" ? "not" : "todo");
+  } else {
+    card.classList.add("below");
+    body.appendChild(card);
+  }
+  renderNots();
+}
 var showMoved = false, movedN = 0;
 function setupTodos() {
   $("todoForm").addEventListener("submit", function (e) {
@@ -1655,6 +1759,7 @@ function setupTodos() {
     $("todoTabBody").appendChild(card);
   }
   renderTodos();
+  setupNots();
 }
 // ==========================================================
 
