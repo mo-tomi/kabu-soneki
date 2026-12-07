@@ -23,7 +23,11 @@ var HOLDINGS = [
   { code: "9678", name: "カナモト",             shares: 2, cost: 5520, sector: "rental", at: "2026-12-04T09:00:00+09:00" },
   { code: "7366", name: "LITALICO",             shares: 5, cost: 1981, sector: "welfare", at: "2026-12-04T09:00:00+09:00" },
   // ソフトバンクグループは12/2・12/3に4株を売り切ったあとの買い直し
-  { code: "9984", name: "ソフトバンクグループ", shares: 4, cost: 3679, sector: "ai", at: "2026-12-04T10:00:00+09:00" }
+  { code: "9984", name: "ソフトバンクグループ", shares: 4, cost: 3679, sector: "ai", at: "2026-12-04T10:00:00+09:00" },
+  // 12/7の朝（9:13〜9:26の間）、かぶミニで購入。買値は9:26の保有銘柄画面の平均取得価額。時刻は未確認（仮に9:20）
+  { code: "4452", name: "花王",                 shares: 11, cost: 4231, sector: "daily", at: "2026-12-07T09:20:00+09:00" },
+  { code: "9735", name: "セコム",               shares: 6, cost: 7826, sector: "guard", at: "2026-12-07T09:20:00+09:00" },
+  { code: "4901", name: "富士フイルム",         shares: 10, cost: 3953, sector: "daily", at: "2026-12-07T09:20:00+09:00" }
 ];
 // 売った株（換金済）。price＝売った値段（1株・円）、soldAt＝売った日時。売ったらここに移す
 var SOLD = [

@@ -498,9 +498,9 @@
   .tcal .sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line); background: var(--card); }
   .tcal .sw.off { background: color-mix(in srgb, var(--sub) 16%, transparent); border-color: transparent; }
   /* ===== 内訳（ポートフォリオ） ===== */
-  :root { --pf1: #2a78d6; --pf2: #eb6834; --pf3: #1baf7a; --pf4: #eda100; --pf5: #e87ba4; --pf6: #008300; --pf0: #8d8a80; --pft: #0b0b0b; --pf6t: #ffffff; --pfjp: #1c1b19; --pfus: #6d6a61; --pfmt: #ffffff; }
+  :root { --pf1: #2a78d6; --pf2: #eb6834; --pf3: #1baf7a; --pf4: #eda100; --pf5: #e87ba4; --pf6: #008300; --pf7: #6250d6; --pf8: #e34948; --pf7t: #ffffff; --pf0: #8d8a80; --pft: #0b0b0b; --pf6t: #ffffff; --pfjp: #1c1b19; --pfus: #6d6a61; --pfmt: #ffffff; }
   @media (prefers-color-scheme: dark) {
-    :root { --pf1: #3987e5; --pf2: #d95926; --pf3: #199e70; --pf4: #c98500; --pf5: #d55181; --pf6: #0ca30c; --pf0: #8d8a80; --pft: #0b0b0b; --pf6t: #0b0b0b; --pfjp: #f2f0e9; --pfus: #a29e93; --pfmt: #0b0b0b; }
+    :root { --pf1: #3987e5; --pf2: #d95926; --pf3: #199e70; --pf4: #c98500; --pf5: #d55181; --pf6: #0ca30c; --pf7: #9085e9; --pf8: #e66767; --pf7t: #0b0b0b; --pf0: #8d8a80; --pft: #0b0b0b; --pf6t: #0b0b0b; --pfjp: #f2f0e9; --pfus: #a29e93; --pfmt: #0b0b0b; }
   }
   .tabs.five button { font-size: 12px; padding: 9px 0; letter-spacing: -0.03em; }
   .pf .pf-top { padding: 16px 18px; text-align: center; }
@@ -874,7 +874,7 @@
   <input type="file" id="logFile" accept=".json,application/json" hidden>
 </main>
 
-<script src="data.js?v=53116bc69f"></script>
+<script src="data.js?v=1c0f9f86b0"></script>
 <script>
 var REFRESH_SEC = 60;   // 何秒ごとに取りにいくか
 // データの読み込みが古いまま（ブラウザが前の data.js を覚えている）でも、ページが止まらないようにする
@@ -1287,7 +1287,9 @@ var SECTORS = [
   { id: "tel",     name: "通信",             n: 3 },
   { id: "trans",   name: "鉄道・航空",       n: 4 },
   { id: "rental",  name: "建設機械レンタル", n: 5 },
-  { id: "welfare", name: "福祉・教育",       n: 6 }
+  { id: "welfare", name: "福祉・教育",       n: 6 },
+  { id: "daily",   name: "日用品・ヘルスケア", n: 7 },
+  { id: "guard",   name: "警備",             n: 8 }
 ];
 var pfPick = null;   // 押して開いている業界
 function pfEl(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
@@ -1311,7 +1313,7 @@ function pfData() {
     gs.forEach(function (g) { g.items.sort(function (a, b) { return b.v - a.v; }); });
     return gs;
   }
-  var sectors = group(SECTORS.map(function (s) { return { id: s.id, name: s.name, color: "var(--pf" + s.n + ")", tcolor: s.n === 6 ? "var(--pf6t)" : "var(--pft)" }; }), function (h) { return h.sector; });
+  var sectors = group(SECTORS.map(function (s) { return { id: s.id, name: s.name, color: "var(--pf" + s.n + ")", tcolor: s.n === 6 ? "var(--pf6t)" : s.n === 7 ? "var(--pf7t)" : "var(--pft)" }; }), function (h) { return h.sector; });
   var markets = group([{ id: "jp", name: "日本株", color: "var(--pfjp)", tcolor: "var(--pfmt)" }, { id: "us", name: "外国株", color: "var(--pfus)", tcolor: "var(--pfmt)" }], function (h) { return h.usd ? "us" : "jp"; });
   return { total: total, live: live, sectors: sectors, markets: markets };
 }
