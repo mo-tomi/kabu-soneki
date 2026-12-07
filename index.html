@@ -2133,6 +2133,7 @@ function gainBar(h) {
 }
 
 // ===== 損益カードの中身 =====
+var SHOW_DAYCHG = false;   // 12/7：前日比は出さない。戻すときは true
 var CARD_STYLE = "gauge";   // 見せ方："table"=表（項目と数字を2列に） / "tiles"=4つの箱 / "gauge"=1行＋売りラインのゲージ
 function cardBody(h, q) {
   var cost = h.cost * h.shares, g = gainAt(h);
@@ -2144,7 +2145,7 @@ function cardBody(h, q) {
     timeTxt = hhmm(new Date(q.time * 1000)) + ' 時点' + (failed[h.code] ? '（更新失敗・前回の値）' : '');
     if (q.usd) usdTxt = '$' + q.usd.toFixed(2) + '・1ドル' + q.fx.toFixed(1) + '円';
     var day = (typeof q.prev === "number" && q.prev > 0) ? (q.price - q.prev) / q.prev : null;
-    if (day !== null) dayTxt = '前日比 <b class="' + cls(day) + '">' + signedPct(day) + '</b>';
+    if (SHOW_DAYCHG && day !== null) dayTxt = '前日比 <b class="' + cls(day) + '">' + signedPct(day) + '</b>';
     var hitLo = q.price <= lo, hitHi = q.price >= hi0;
     leftTxt = hitLo ? '' : 'あと ' + yen(q.price - lo);
     badge = hitLo ? '<span class="badge">損切りラインに到達</span>' : hitHi ? '<span class="badge">' + (q.price >= hi ? '+' + Math.round(SELL_UP * 100) + '%を超えた' : '利確ライン（+' + Math.round(SELL_UP_FROM * 100) + '〜' + Math.round(SELL_UP * 100) + '%）の中') + '</span>' : '';
