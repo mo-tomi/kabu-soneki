@@ -708,6 +708,33 @@
   .cg .lab b { display: block; font-size: 13px; }
   .cg .lab b.gv { color: var(--up); }
   .cg .lab b.lv { color: var(--down); }
+
+  /* ===== カードの5パターン（12/7） ===== */
+  .v-ends { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; margin-bottom: 6px; }
+  .v-ends > span:last-child { text-align: right; }
+  .v-ends b { display: block; font-size: 15px; white-space: nowrap; } .v-ends b.gv { color: var(--up); } .v-ends b.lv { color: var(--down); }
+  .v-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 5px; font-size: 10.5px; }
+  .v-foot > span:last-child { text-align: right; }
+  .v-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; margin-top: 4px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .v-stats > div { padding: 8px 10px; min-width: 0; border-left: 1px solid var(--line); }
+  .v-stats > div:first-child { border-left: 0; }
+  .v-stats em { display: block; font-style: normal; font-size: 10.5px; }
+  .v-stats b { display: block; font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .v-stats i { display: block; font-style: normal; font-size: 10.5px; }
+  .v-box { margin-top: 10px; padding: 12px 12px 10px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
+  .v-box .cg { margin-top: 0; }
+  .v-kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: baseline; margin-top: 12px; }
+  .v-kv dt { margin: 0; white-space: nowrap; }
+  .v-kv dd { margin: 0; text-align: right; }
+  .v-kv dd b { font-size: 14px; } .v-kv dd b.gv { color: var(--up); } .v-kv dd b.lv { color: var(--down); }
+  .v-kv dd small { font-size: 11px; margin-left: 6px; }
+  .v-kv dd small.blk { display: block; margin-left: 0; }
+  .v-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .v-two > div { padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 5%, transparent); min-width: 0; }
+  .v-two em { display: block; font-style: normal; font-size: 11px; }
+  .v-two b { display: block; font-size: 15px; font-weight: 700; white-space: nowrap; } .v-two b.gv { color: var(--up); } .v-two b.lv { color: var(--down); }
+  .v-two i { display: block; font-style: normal; font-size: 11px; }
+  .v-mini { margin-top: 10px; font-size: 11px; display: flex; flex-wrap: wrap; gap: 2px 10px; }
 </style>
 </head>
 <body>
@@ -2134,6 +2161,7 @@ function gainBar(h) {
 
 // ===== 損益カードの中身 =====
 var SHOW_DAYCHG = false;   // 12/7：前日比は出さない。戻すときは true
+var CARD_VAR = "B";   // ゲージ型の並べ方：""=1行＋ゲージ＋下に数字 / "A"〜"E"
 var CARD_STYLE = "gauge";   // 見せ方："table"=表（項目と数字を2列に） / "tiles"=4つの箱 / "gauge"=1行＋売りラインのゲージ
 function cardBody(h, q) {
   var cost = h.cost * h.shares, g = gainAt(h);
@@ -2166,19 +2194,47 @@ function cardBody(h, q) {
     var span = hi - lo, pos = has ? Math.max(0, Math.min(1, (q.price - lo) / span)) * 100 : 0;
     var buyPos = (h.cost - lo) / span * 100, z0 = (hi0 - lo) / span * 100;
     var fillL = Math.min(pos, buyPos), fillW = Math.abs(pos - buyPos), dir = has ? cls(Math.round((q.price - h.cost) * 100)) : "flat";
-    return '<div class="cline"><span>' + calc + ' ＝ <b>' + yen(cost) + '</b></span>' +
-      '<span data-k="price">株価 <b>' + priceTxt + '</b>' + (sub.length ? '（' + sub.join('・') + '）' : '') + '</span>' +
-      '<span data-k="turn">売買代金 <b>' + turnTxt + '</b></span></div>' +
-      '<div class="cg">' +
-        '<div class="track"><div class="zone" style="left:' + z0.toFixed(1) + '%"></div>' +
+    var loAmt = signedYen(Math.round(cost * downOf(h))), hiPrice = yen(hi0) + '〜' + yen(hi), subTxt = sub.join('・');
+    var track = '<div class="track"><div class="zone" style="left:' + z0.toFixed(1) + '%"></div>' +
           (has ? '<div class="fill ' + dir + '" style="left:' + fillL.toFixed(1) + '%;width:' + fillW.toFixed(1) + '%"></div>' : '') +
           '<div class="buy" style="left:' + buyPos.toFixed(1) + '%"></div>' +
-          (has ? '<div class="dot ' + dir + '" style="left:' + pos.toFixed(1) + '%"></div>' : '') + '</div>' +
-        '<div class="scale"><span style="left:0">' + Math.round(downOf(h) * 100) + '%</span>' +
+          (has ? '<div class="dot ' + dir + '" style="left:' + pos.toFixed(1) + '%"></div>' : '') + '</div>';
+    var scale = '<div class="scale"><span style="left:0">' + Math.round(downOf(h) * 100) + '%</span>' +
           '<span style="left:' + buyPos.toFixed(1) + '%;transform:translateX(-50%)">買値</span>' +
-          '<span style="right:0">+' + Math.round(SELL_UP_FROM * 100) + '〜' + Math.round(SELL_UP * 100) + '%</span></div>' +
-        '<div class="lab"><span>' + loName + '<b class="lv">' + signedYen(Math.round(cost * downOf(h))) + '</b>株価 ' + yen(lo) + '</span><span>利確ライン<b class="gv">' + gainTxt + '</b>株価 ' + yen(hi0) + '〜' + yen(hi) + '</span></div>' +
-      '</div>' + badge;
+          '<span style="right:0">+' + Math.round(SELL_UP_FROM * 100) + '〜' + Math.round(SELL_UP * 100) + '%</span></div>';
+    var lab = '<div class="lab"><span>' + loName + '<b class="lv">' + loAmt + '</b>株価 ' + yen(lo) + '</span><span>利確ライン<b class="gv">' + gainTxt + '</b>株価 ' + hiPrice + '</span></div>';
+    var cline = '<div class="cline"><span>' + calc + ' ＝ <b>' + yen(cost) + '</b></span>' +
+      '<span data-k="price">株価 <b>' + priceTxt + '</b>' + (subTxt ? '（' + subTxt + '）' : '') + '</span>' +
+      '<span data-k="turn">売買代金 <b>' + turnTxt + '</b></span></div>';
+    var V = CARD_VAR;
+    if (V === "A") {   // ゲージを上に：金額を帯の両端の上、株価を下に。細かい数字は最後に1行
+      return '<div class="cg" style="margin-top:6px"><div class="v-ends"><span>' + loName + '<b class="lv">' + loAmt + '</b></span><span>利確ライン<b class="gv">' + gainTxt + '</b></span></div>' + track +
+        '<div class="v-foot"><span>' + yen(lo) + '</span><span>買値 ' + pyen(h.cost) + '</span><span>' + hiPrice + '</span></div></div>' +
+        '<div class="v-mini"><span>' + calc + ' ＝ <b>' + yen(cost) + '</b></span><span data-k="price">株価 <b>' + priceTxt + '</b>' + (subTxt ? '（' + subTxt + '）' : '') + '</span><span data-k="turn">売買代金 <b>' + turnTxt + '</b></span></div>' + badge;
+    }
+    if (V === "B") {   // 3つの数字を横に並べる
+      return '<div class="v-stats"><div><em>買った金額</em><b>' + yen(cost) + '</b><i>' + calc + '</i></div>' +
+        '<div data-k="price"><em>いまの株価</em><b>' + priceTxt + '</b><i>' + (has && q.usd ? '$' + q.usd.toFixed(2) + '・' : '') + timeTxt + '</i></div>' +
+        '<div data-k="turn"><em>売買代金</em><b>' + turnTxt + '</b><i>' + (has && q.usd ? '1ドル' + q.fx.toFixed(1) + '円' : '&nbsp;') + '</i></div></div>' +
+        '<div class="cg">' + track + scale + lab + '</div>' + badge;
+    }
+    if (V === "C") {   // ゲージを枠で囲む
+      return cline + '<div class="v-box"><div class="cg">' + track + scale + lab + '</div></div>' + badge;
+    }
+    if (V === "D") {   // ゲージ＋表
+      return '<div class="cg" style="margin-top:6px">' + track + scale + '</div>' +
+        '<dl class="v-kv"><dt>買った金額</dt><dd><b>' + yen(cost) + '</b><small>' + calc + '</small></dd>' +
+        '<dt>いまの株価</dt><dd data-k="price"><b>' + priceTxt + '</b><small>' + subTxt + '</small></dd>' +
+        '<dt>売買代金</dt><dd data-k="turn"><b>' + turnTxt + '</b></dd>' +
+        '<dt>' + loName + '</dt><dd><b class="lv">' + loAmt + '</b><small class="blk">株価 ' + yen(lo) + '</small></dd>' +
+        '<dt>利確ライン</dt><dd><b class="gv">' + gainTxt + '</b><small class="blk">株価 ' + hiPrice + '</small></dd></dl>' + badge;
+    }
+    if (V === "E") {   // 1行＋ゲージ＋2つの箱
+      return cline + '<div class="cg">' + track + scale + '</div>' +
+        '<div class="v-two"><div><em>' + loName + '</em><b class="lv">' + loAmt + '</b><i>株価 ' + yen(lo) + '</i></div>' +
+        '<div><em>利確ライン</em><b class="gv">' + gainTxt + '</b><i>株価 ' + hiPrice + '</i></div></div>' + badge;
+    }
+    return cline + '<div class="cg">' + track + scale + lab + '</div>' + badge;
   }
   // table
   return '<dl class="ckv">' +
