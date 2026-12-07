@@ -666,6 +666,47 @@
   .not-seg button.on { color: var(--ink); background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
   .not-seg button b { font-weight: 600; opacity: .7; margin-left: 2px; }
   #pageNot .notcard { margin-top: 0; }
+
+  /* ===== 損益カードの中身（12/7：情報はそのままで、まとまりのある形に） ===== */
+  .row .cbody { grid-column: 1 / -1; margin-top: 2px; font-size: 12px; color: var(--sub); }
+  .row .cbody b { color: var(--ink); font-weight: 600; }
+  .row .cbody .wait { padding: 4px 0; }
+  .row .cbody .badge { display: inline-block; margin-top: 8px; font-size: 12px; }
+  .row .cbody .sorted b { text-decoration: underline; text-underline-offset: 3px; }
+  /* A：表 */
+  .ckv { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; align-items: baseline; }
+  .ckv dt { margin: 0; white-space: nowrap; }
+  .ckv dd { margin: 0; text-align: right; }
+  .ckv dd b { font-size: 14px; }
+  .ckv dd small { font-size: 11px; margin-left: 4px; }
+  .ckv .sep { grid-column: 1 / -1; height: 1px; background: var(--line); margin: 3px 0; }
+  /* B：4つの箱 */
+  .ctiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ctiles > div { padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 5%, transparent); min-width: 0; }
+  .ctiles em { display: block; font-style: normal; font-size: 11px; }
+  .ctiles b { display: block; font-size: 15px; font-weight: 700; line-height: 1.35; white-space: nowrap; }
+  .ctiles i { display: block; font-style: normal; font-size: 11px; }
+  .ctiles b.gv { color: var(--up); }
+  .cfoot { display: flex; gap: 14px; margin-top: 8px; }
+  /* C：ゲージ */
+  .cline { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+  .cg { margin-top: 10px; }
+  .cg .gnow { position: relative; height: 22px; }
+  .cg .gnow span { position: absolute; bottom: 5px; white-space: nowrap; font-size: 11px; font-weight: 700; line-height: 1; padding: 4px 7px; border-radius: 6px; color: #fff; background: var(--ink); }
+  .cg .gnow span.up { background: var(--up); } .cg .gnow span.down { background: var(--down); }
+  .cg .track { position: relative; height: 14px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+  .cg .zone { position: absolute; top: 0; bottom: 0; right: 0; border-radius: 0 999px 999px 0; background: color-mix(in srgb, var(--up) 26%, transparent); }
+  .cg .fill { position: absolute; top: 0; bottom: 0; opacity: .55; }
+  .cg .fill.up { background: var(--up); } .cg .fill.down { background: var(--down); } .cg .fill.flat { background: var(--sub); }
+  .cg .buy { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--ink); }
+  .cg .dot { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--ink); border: 3px solid var(--card); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent); }
+  .cg .dot.up { background: var(--up); } .cg .dot.down { background: var(--down); }
+  .cg .scale { position: relative; height: 16px; margin-top: 5px; font-size: 10px; }
+  .cg .scale span { position: absolute; top: 0; white-space: nowrap; }
+  .cg .lab { display: flex; justify-content: space-between; gap: 8px; margin-top: 7px; font-size: 11px; }
+  .cg .lab > span:last-child { text-align: right; }
+  .cg .lab b { display: block; font-size: 13px; }
+  .cg .lab b.gv { color: var(--up); }
 </style>
 </head>
 <body>
@@ -2090,6 +2131,65 @@ function gainBar(h) {
   '</div>';
 }
 
+// ===== 損益カードの中身 =====
+var CARD_STYLE = "gauge";   // 見せ方："table"=表（項目と数字を2列に） / "tiles"=4つの箱 / "gauge"=1行＋売りラインのゲージ
+function cardBody(h, q) {
+  var cost = h.cost * h.shares, g = gainAt(h);
+  var calc = pyen(h.cost) + ' × ' + h.shares + '株' + (h.tmp ? '（仮）' : '');
+  var lo = Math.round(h.cost * (1 + downOf(h))), hi0 = Math.round(h.cost * (1 + SELL_UP_FROM)), hi = Math.round(h.cost * (1 + SELL_UP));
+  var loName = '下の売りライン' + downLabel(h), gainTxt = '+' + yen(g[0]) + '〜+' + yen(g[1]);
+  var has = !!q, priceTxt = has ? pyen(q.price) : '—', timeTxt = '', usdTxt = '', dayTxt = '', turnTxt = has ? fmtTurn(q.turn) : '—', leftTxt = '', badge = '';
+  if (has) {
+    timeTxt = hhmm(new Date(q.time * 1000)) + ' 時点' + (failed[h.code] ? '（更新失敗・前回の値）' : '');
+    if (q.usd) usdTxt = '$' + q.usd.toFixed(2) + '・1ドル' + q.fx.toFixed(1) + '円';
+    var day = (typeof q.prev === "number" && q.prev > 0) ? (q.price - q.prev) / q.prev : null;
+    if (day !== null) dayTxt = '前日比 <b class="' + cls(day) + '">' + signedPct(day) + '</b>';
+    var hitLo = q.price <= lo, hitHi = q.price >= hi0;
+    leftTxt = hitLo ? '' : 'あと ' + yen(q.price - lo);
+    badge = hitLo ? '<span class="badge">売りラインに到達</span>' : hitHi ? '<span class="badge">' + (q.price >= hi ? '+' + Math.round(SELL_UP * 100) + '%を超えた' : '売りゾーン（+' + Math.round(SELL_UP_FROM * 100) + '〜' + Math.round(SELL_UP * 100) + '%）の中') + '</span>' : '';
+  } else {
+    timeTxt = failed[h.code] ? "株価を取得できませんでした" : "株価を取得中…";
+  }
+  var sub = [usdTxt, dayTxt, timeTxt].filter(function (x) { return x; });
+  if (CARD_STYLE === "tiles") {
+    return '<div class="ctiles">' +
+      '<div><em>買った金額</em><b>' + yen(cost) + '</b><i>' + calc + '</i></div>' +
+      '<div data-k="price"><em>いまの株価</em><b>' + priceTxt + '</b><i>' + (usdTxt ? usdTxt + '<br>' : '') + timeTxt + '</i></div>' +
+      '<div><em>売り目安</em><b class="gv">' + gainTxt + '</b><i>株価 ' + yen(hi0) + '〜' + yen(hi) + '</i></div>' +
+      '<div><em>' + loName + '</em><b>' + yen(lo) + '</b><i>' + (leftTxt || '&nbsp;') + '</i></div>' +
+    '</div><div class="cfoot"><span data-k="turn">売買代金 <b>' + turnTxt + '</b></span>' + (dayTxt ? '<span>' + dayTxt + '</span>' : '') + '</div>' + badge;
+  }
+  if (CARD_STYLE === "gauge") {
+    // 帯：左端＝下の売りライン、右端＝売り目安の上限。縦線＝買値、赤い部分＝売り目安、丸＝いまの株価
+    var span = hi - lo, pos = has ? Math.max(0, Math.min(1, (q.price - lo) / span)) * 100 : 0;
+    var buyPos = (h.cost - lo) / span * 100, z0 = (hi0 - lo) / span * 100;
+    var fillL = Math.min(pos, buyPos), fillW = Math.abs(pos - buyPos), dir = has ? cls(Math.round((q.price - h.cost) * 100)) : "flat";
+    var tipAlign = pos < 14 ? 'left:0' : pos > 86 ? 'right:0' : 'left:' + pos.toFixed(1) + '%;transform:translateX(-50%)';
+    return '<div class="cline"><span>' + calc + ' ＝ <b>' + yen(cost) + '</b></span>' +
+      '<span data-k="price">株価 <b>' + priceTxt + '</b>' + (sub.length ? '（' + sub.join('・') + '）' : '') + '</span>' +
+      '<span data-k="turn">売買代金 <b>' + turnTxt + '</b></span></div>' +
+      '<div class="cg">' +
+        '<div class="gnow">' + (has ? '<span class="' + dir + '" style="' + tipAlign + '">いま ' + priceTxt + '</span>' : '') + '</div>' +
+        '<div class="track"><div class="zone" style="left:' + z0.toFixed(1) + '%"></div>' +
+          (has ? '<div class="fill ' + dir + '" style="left:' + fillL.toFixed(1) + '%;width:' + fillW.toFixed(1) + '%"></div>' : '') +
+          '<div class="buy" style="left:' + buyPos.toFixed(1) + '%"></div>' +
+          (has ? '<div class="dot ' + dir + '" style="left:' + pos.toFixed(1) + '%"></div>' : '') + '</div>' +
+        '<div class="scale"><span style="left:0">' + Math.round(downOf(h) * 100) + '%</span>' +
+          '<span style="left:' + buyPos.toFixed(1) + '%;transform:translateX(-50%)">買値</span>' +
+          '<span style="right:0">+' + Math.round(SELL_UP_FROM * 100) + '〜' + Math.round(SELL_UP * 100) + '%</span></div>' +
+        '<div class="lab"><span>' + loName + '<b>' + yen(lo) + '</b>' + leftTxt + '</span><span>売り目安<b class="gv">' + gainTxt + '</b>株価 ' + yen(hi0) + '〜' + yen(hi) + '</span></div>' +
+      '</div>' + badge;
+  }
+  // table
+  return '<dl class="ckv">' +
+    '<dt>買った金額</dt><dd><b>' + yen(cost) + '</b><small>' + calc + '</small></dd>' +
+    '<dt>いまの株価</dt><dd data-k="price"><b>' + priceTxt + '</b><small>' + sub.join('・') + '</small></dd>' +
+    '<dt>売買代金</dt><dd data-k="turn"><b>' + turnTxt + '</b></dd>' +
+    '<div class="sep"></div>' +
+    '<dt>売り目安</dt><dd><b style="color:var(--up)">' + gainTxt + '</b></dd>' +
+    '<dt>' + loName + '</dt><dd><b>' + yen(lo) + '</b>' + (leftTxt ? '<small>' + leftTxt + '</small>' : '') + '</dd>' +
+  '</dl>' + badge;
+}
 function buildRows() {
   var html = "";
   for (var i = 0; i < HOLDINGS.length; i++) {
@@ -2097,12 +2197,8 @@ function buildRows() {
     html +=
       '<div class="row" id="row-' + h.code + '">' +
         '<div><div class="name">' + h.name + '</div></div>' +
-        '<div><div class="pl num flat" data-f="pl">—</div><div class="plpct num flat" data-f="plpct">&nbsp;</div>' + gainSide(h) + '</div>' +
-        '<div class="lowline num" data-f="lowline">下の売りライン' + downLabel(h) + ' <b>' + yen(h.cost * (1 + downOf(h))) + '</b></div>' +
-        '<div class="vols csum num"><span>買った金額 <b>' + yen(h.cost * h.shares) + '</b>（' + pyen(h.cost) + ' × ' + h.shares + '株）' + (h.tmp ? '（仮）' : '') + '</span></div>' +
-        '<div class="price num" data-f="price">株価を取得中…</div>' +
-        '<div class="vols num" data-f="vols"></div>' +
-        '<div class="lines num" data-f="lines"></div>' + gainBar(h) + smemoSlot("h", h) +
+        '<div><div class="pl num flat" data-f="pl">—</div><div class="plpct num flat" data-f="plpct">&nbsp;</div></div>' +
+        '<div class="cbody num" data-f="cbody">' + cardBody(h, null) + '</div>' + smemoSlot("h", h) +
       '</div>';
   }
   $("rows").innerHTML = html;
@@ -2158,12 +2254,8 @@ function sortRows() {
   // 並べている項目の数字を目立たせる
   var rs = box.querySelectorAll(".row");
   for (var r = 0; r < rs.length; r++) {
-    var sp = rs[r].querySelectorAll('[data-f="vols"] span, [data-f="price"] span');
-    for (var j = 0; j < sp.length; j++) {
-      var t = sp[j].textContent;
-      var on = (sortKey === "vol" && t.indexOf("出来高") === 0) || (sortKey === "turn" && t.indexOf("売買代金") === 0) || (sortKey === "price" && t.indexOf("株価") === 0);
-      sp[j].classList.toggle("sorted", on);
-    }
+    var sp = rs[r].querySelectorAll('[data-k]');
+    for (var j = 0; j < sp.length; j++) sp[j].classList.toggle("sorted", sp[j].getAttribute("data-k") === sortKey);
     var pe = rs[r].querySelector('[data-f="pl"]');
     if (pe) pe.parentNode.classList.toggle("plsorted", sortKey === "pl");
   }
@@ -2220,9 +2312,9 @@ function render() {
     totalCost += cost;
     var plEl = row.querySelector('[data-f="pl"]');
     var pctEl = row.querySelector('[data-f="plpct"]');
-    var priceEl = row.querySelector('[data-f="price"]');
+    var bodyEl = row.querySelector('[data-f="cbody"]');
     if (!q) {
-      priceEl.textContent = failed[h.code] ? "株価を取得できませんでした" : "株価を取得中…";
+      bodyEl.innerHTML = cardBody(h, null);
       continue;
     }
     have++;
@@ -2233,24 +2325,11 @@ function render() {
     setClass(plEl, "pl num", cls(Math.round(pl)));
     pctEl.textContent = signedPct(pl / cost);
     setClass(pctEl, "plpct num", cls(Math.round(pl)));
-    var day = (typeof q.prev === "number" && q.prev > 0) ? (q.price - q.prev) / q.prev : null;
-    priceEl.innerHTML =
-      '<span>株価 <b>' + pyen(q.price) + '</b>' + (q.usd ? '（$' + q.usd.toFixed(2) + '・1ドル' + q.fx.toFixed(1) + '円）' : '') + '</span>' +
-      (day === null ? '' : '<span>前日比 <b class="' + cls(day) + '">' + signedPct(day) + '</b></span>') +
-      '<span>' + hhmm(new Date(q.time * 1000)) + ' 時点' + (failed[h.code] ? '（更新失敗・前回の値）' : '') + '</span>';
-
-    row.querySelector('[data-f="vols"]').innerHTML =
-      (SHOW_VOLUME ? '<span>出来高 <b>' + fmtVol(q.vol) + '</b></span>' : '') +
-      '<span>売買代金 <b>' + fmtTurn(q.turn) + '</b></span>';
-
+    bodyEl.innerHTML = cardBody(h, q);
     // 売りライン
     var lo = Math.round(h.cost * (1 + downOf(h))), hi0 = Math.round(h.cost * (1 + SELL_UP_FROM)), hi = Math.round(h.cost * (1 + SELL_UP));
     var hitLo = q.price <= lo, hitHi = q.price >= hi0;
     if (hitLo || hitHi) anyHit = true;
-    row.querySelector('[data-f="lowline"]').innerHTML =
-      '下の売りライン' + downLabel(h) + ' <b>' + yen(lo) + '</b>' + (hitLo ? '' : '（あと ' + yen(q.price - lo) + '）');
-    row.querySelector('[data-f="lines"]').innerHTML = gainSpan(h) +
-      (hitLo ? '<span class="badge">売りラインに到達</span>' : hitHi ? '<span class="badge">' + (q.price >= hi ? '+' + Math.round(SELL_UP * 100) + '%を超えた' : '売りゾーン（+' + Math.round(SELL_UP_FROM * 100) + '〜' + Math.round(SELL_UP * 100) + '%）の中') + '</span>' : '');
     row.className = "row" + ((hitLo || hitHi) ? " hit" : "");
     var gf = row.querySelector('[data-f="gfill"]');
     if (gf) gf.style.width = Math.max(0, Math.min(1, (pl / cost) / SELL_UP)) * 100 + "%";
