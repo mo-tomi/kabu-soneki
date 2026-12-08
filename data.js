@@ -103,6 +103,12 @@ var WATCH = [
       { t: "12/7のフロー（＋10%/−5%、過去1か月）で勝率65%（11勝6敗、未決2）。3日連続で上昇、1か月で約49%上がっています。" },
       { t: "11/19に通期の売上見通しを上げ、株価が9%以上上がりました。", src: "Reuters", url: "https://finwire.io/news/stock-markets-news/palo-altos-raised-sales-forecast-powers-cybersecurity-stock-rally" },
       { t: "12/3に約14%上がりました。米国の機関（NSA）が、暗号の切り替えを急ぐよう呼びかけたのがきっかけです。", src: "Pomegra", url: "https://pomegra.io/news/palo-alto-crowdstrike-jump-up-to-14-on-ai-security-fears" }
+    ] },
+  // 12/9：レゾナックを追加。12/9のフロー（売買代金上位100社→＋8%/−3%→値幅4%以上）で勝率47%。price は12/8の終値
+  { date: "2026-12-09", code: "4004", name: "レゾナック", price: 13735, priceNote: "12/8 終値", goods: "半導体の材料（旧 昭和電工）",
+    reasons: [
+      { t: "12/9のフロー（＋8%/−3%、過去1か月）で勝率47%（9勝10敗、未決1）。1日の値幅は平均8.7%、12/8の売買代金は581億円。1か月で約25%上がっています。" },
+      { t: "11/11に通期の営業利益の見通しを2,500億円に上げました（8月の見通しより約28%多い）。AI向けの半導体材料が好調です。黒鉛電極事業の整理で990億円の損失を出すため、純利益の見通しは750億円に下げています。", src: "EE Times Japan", url: "https://eetimes.itmedia.co.jp/ee/spv/2611/12/news038_2.html" }
     ] }
 ];
 // 日記。足すときは、ここに1つふやす（Claudeが書く分。どの端末でも見える）
