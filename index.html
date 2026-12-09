@@ -566,6 +566,7 @@
   .watch .w-box em { display: block; font-style: normal; font-size: 11px; color: var(--sub); }
   .watch .w-box b { display: block; font-size: 17px; font-weight: 700; line-height: 1.3; }
   .watch .w-box i { display: block; font-style: normal; font-size: 11px; color: var(--sub); }
+  .watch .w-turn { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
   .watch .w-why { margin: 10px 0 0; padding: 0 0 0 18px; font-size: 13px; }
   .watch .w-why li { margin: 4px 0; }
   .watch .w-why a { font-size: 11.5px; color: var(--series); white-space: nowrap; margin-left: 4px; }
@@ -961,7 +962,7 @@
   <input type="file" id="logFile" accept=".json,application/json" hidden>
 </main>
 
-<script src="data.js?v=01c3aedff2"></script>
+<script src="data.js?v=3eacad7bec"></script>
 <script>
 var REFRESH_SEC = 60;   // 何秒ごとに取りにいくか
 // データの読み込みが古いまま（ブラウザが前の data.js を覚えている）でも、ページが止まらないようにする
@@ -1272,6 +1273,12 @@ function renderDiary() {
 // Claudeが足した分は WATCH（どの端末でも見える）。このページの「追加する」で書いた分は、この端末のブラウザに保存する
 var WATCH_KEY = "kabuWatch.v1";
 var watchQuotes = {}, watchFormOpen = false, watchErr = "";
+var watchTurn = {};   // 気になっている株の売買代金。code → { v: 円, t: いつの分か（秒） }
+// 売買代金がいつの分か（米国株はニューヨークの日付）
+function watchTurnDay(code, sec) {
+  var us = ysym(code) === code, d = new Date((sec - (us ? 14 * 3600 : 0)) * 1000);
+  return (d.getMonth() + 1) + "/" + d.getDate() + (us ? "（米国）" : "");
+}
 function watchLocal() { try { var a = JSON.parse(localStorage.getItem(WATCH_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function watchSave(a) { try { localStorage.setItem(WATCH_KEY, JSON.stringify(a)); return true; } catch (e) { return false; } }
 function watchAll() {
@@ -1304,6 +1311,14 @@ function watchCard(x) {
     b2.appendChild(pfEl("i", "", x.code ? "取得中、または取得できません" : "証券コードがないので出せません"));
   }
   grid.appendChild(b1); grid.appendChild(b2); c.appendChild(grid);
+  // 売買代金（その日の1日分。取引中はそこまでの分）。保有株にもある銘柄は、保有株で取った分を使う
+  var hq = x.code ? quotes[x.code] : null;
+  var tq = hq && typeof hq.turn === "number" ? { v: hq.turn, t: hq.time } : (x.code ? watchTurn[x.code] : null);
+  var b3 = pfEl("div", "w-box w-turn"), l3 = pfEl("div", "");
+  l3.appendChild(pfEl("em", "", "売買代金"));
+  l3.appendChild(pfEl("i", "num", tq ? watchTurnDay(x.code, tq.t) + " の1日分" : (x.code ? "取得中、または取得できません" : "証券コードがないので出せません")));
+  b3.appendChild(l3); b3.appendChild(pfEl("b", "num", tq ? fmtTurn(tq.v) : "—"));
+  c.appendChild(b3);
   var rs = x.reasons || [];
   if (rs.length) {
     c.appendChild(pfEl("div", "w-whyttl", "気になっている理由"));
@@ -2121,6 +2136,26 @@ async function refreshDetails(all) {
   }
   detailBusy = false;
 }
+// 気になっている株の売買代金を、1銘柄ずつ後ろで取る。保有株にある銘柄は取らない。回数制限で断られたら、今回はそこでやめる
+var watchTurnIdx = 0, watchTurnBusy = false;
+async function refreshWatchTurn(all) {
+  var codes = watchCodes().filter(function (c) { return !HOLDINGS.some(function (h) { return h.code === c; }); });
+  if (watchTurnBusy || !codes.length) return;
+  watchTurnBusy = true;
+  var n = all ? codes.length : Math.min(2, codes.length), got = false;
+  for (var k = 0; k < n; k++) {
+    var c = codes[watchTurnIdx % codes.length];
+    try {
+      var us = ysym(c) === c;
+      var q = await fetchQuote(c, { q: "interval=5m&range=1d", step: 300, today: true }, true);
+      if (typeof q.turn === "number" && (!us || fxRate)) { watchTurn[c] = { v: us ? q.turn * fxRate : q.turn, t: q.time }; got = true; }
+      watchTurnIdx++;
+    } catch (e) { break; }
+  }
+  watchTurnBusy = false;
+  var wPage = $("pageWatch");
+  if (got && wPage && !wPage.hidden && !watchFormOpen) renderWatch();
+}
 // 開いた最初の1回だけ：過去5日分の1分データと、3か月分の日ごとの終値をまとめて取り、記録の穴を埋める
 async function backfillFast() {
   var codes = HOLDINGS.map(function (h) { return h.code; });
@@ -2747,10 +2782,11 @@ async function refresh() {
   saveLog(); renderLog();
   busy = false; renderStatus();
   if (fastOk) {
-    refreshDetails(first);
+    refreshDetails(first).then(function () { refreshWatchTurn(first); });
     if (!logState.dailyDone) { logState.dailyDone = true; backfillFast(); }
   } else {
     refreshSold(true);
+    refreshWatchTurn(first);
     if (!logState.dailyDone) { logState.dailyDone = true; backfillDaily(); }
   }
   if (refreshAgain) { refreshAgain = false; refresh(); }
