@@ -555,6 +555,19 @@
   /* ===== 気になっている株リスト ===== */
   .tabs.six button { font-size: 11.5px; padding: 9px 0; letter-spacing: -0.05em; }
   .watch .w-lead { margin: 0 2px 12px; font-size: 12px; color: var(--sub); }
+  .cash { padding: 14px 16px; }
+  .cash .ct { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; color: var(--sub); }
+  .cash .ct b { color: var(--ink); font-size: 14px; font-weight: 700; }
+  .cash .ct i { font-style: normal; font-size: 11px; }
+  .cash .crow { display: grid; grid-template-columns: 82px 1fr; gap: 4px 10px; align-items: center; margin-top: 14px; }
+  .cash .crow .d { font-size: 12.5px; color: var(--ink); font-weight: 600; }
+  .cash .crow .d small { display: block; font-weight: 400; font-size: 11px; color: var(--sub); }
+  .cash .crow .v { font-size: 16px; font-weight: 700; color: var(--ink); }
+  .cash .crow .v small { font-size: 11px; font-weight: 400; color: var(--sub); margin-left: 4px; }
+  .cash .crow .tr { height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 8%, transparent); overflow: hidden; margin-top: 4px; }
+  .cash .crow .tr i { display: block; height: 100%; min-width: 4px; background: #2a78d6; border-radius: 5px 4px 4px 5px; }
+  .cash .crow .w { grid-column: 2; font-size: 11.5px; color: var(--sub); }
+  .cash-note { margin: 10px 2px 0; font-size: 11.5px; color: var(--sub); line-height: 1.6; }
   .watch .w-card { padding: 14px 16px; margin-top: 12px; }
   .watch .w-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
   .watch .w-name { font-size: 16px; font-weight: 700; }
@@ -743,6 +756,7 @@
   <div id="tabs" class="tabs" role="group" aria-label="画面の切り替え" hidden>
     <button type="button" id="tabPl" aria-pressed="true">損益</button>
     <button type="button" id="tabPf" aria-pressed="false" hidden>内訳</button>
+    <button type="button" id="tabCash" aria-pressed="false" hidden>使えるお金</button>
     <button type="button" id="tabCal" aria-pressed="false">カレンダー</button>
     <button type="button" id="tabLog" aria-pressed="false" hidden>記録</button>
     <button type="button" id="tabTodo" aria-pressed="false" hidden>やること</button>
@@ -930,6 +944,11 @@
     <div id="pfBody"></div>
   </section>
 
+  <section id="pageCash" hidden>
+    <h1>使えるお金の予定</h1>
+    <div id="cashBody"></div>
+  </section>
+
   <section id="pageSold" hidden>
     <h1>換金済（売った株）</h1>
     <div id="soldBody"></div>
@@ -962,13 +981,14 @@
   <input type="file" id="logFile" accept=".json,application/json" hidden>
 </main>
 
-<script src="data.js?v=41c658ffc7"></script>
+<script src="data.js?v=fa0cda22d0"></script>
 <script>
 var REFRESH_SEC = 60;   // 何秒ごとに取りにいくか
 // データの読み込みが古いまま（ブラウザが前の data.js を覚えている）でも、ページが止まらないようにする
 if (typeof WATCH === "undefined") var WATCH = [];
 if (typeof TODO_SEED === "undefined") var TODO_SEED = [];
 if (typeof NOT_SEED === "undefined") var NOT_SEED = [];
+if (typeof CASH === "undefined") var CASH = null;
 if (typeof DIARY === "undefined") var DIARY = [];
 if (typeof MEMOS === "undefined") var MEMOS = [];
 if (typeof SOLD === "undefined") var SOLD = [];
@@ -1371,6 +1391,78 @@ function watchForm() {
     if (cd && !quotes[cd] && !watchQuotes[cd] && !busy) refresh();
   });
   return f;
+}
+// ===== 使えるお金の予定 =====
+// CASH.days（楽天証券の画面から写した分）をもとに、その後の売り買いを足し引きして、日ごとの「次の買いに使えるお金」を出す
+function cashKey(ms) { var q = jstParts(ms); return q.y + "-" + ("0" + q.m).slice(-2) + "-" + ("0" + q.d).slice(-2); }
+function cashKeyMs(key) { return new Date(key + "T12:00:00+09:00").getTime(); }
+function cashNextBiz(key, n) { var ms = cashKeyMs(key); while (n > 0) { ms += 86400000; if (isTradingDay(ms)) n--; } return cashKey(ms); }
+// 売り買いの時刻 → 楽天での約定日。日本株はその日（休みなら次の営業日）、米国株は現地の日付の次の営業日
+function cashTradeDay(iso, usd) {
+  var ms = new Date(iso).getTime();
+  if (usd) return cashNextBiz(cashKey(ms - 14 * 3600000), 1);
+  var k = cashKey(ms); return isTradingDay(cashKeyMs(k)) ? k : cashNextBiz(k, 1);
+}
+function cashMan(v) { return v >= 10000 ? "約" + (Math.round(v / 1000) / 10).toFixed(1).replace(/\.0$/, "") + "万円" : "約" + pyen(Math.max(0, Math.round(v / 100) * 100)); }
+function cashRows() {
+  if (!CASH || !CASH.days || !CASH.days.length) return null;
+  var snap = new Date(CASH.at).getTime(), today = cashKey(Date.now()), adj = [], n = 0;
+  HOLDINGS.forEach(function (h) { if (new Date(h.at).getTime() > snap) { adj.push({ from: "0", v: -h.cost * h.shares }); n++; } });
+  SOLD.forEach(function (x) {
+    if (new Date(x.at).getTime() > snap) { adj.push({ from: "0", v: -x.cost * x.shares }); n++; }
+    if (new Date(x.soldAt).getTime() > snap) {
+      var sd = cashTradeDay(x.soldAt, x.usd), dt = !!x.usd && cashTradeDay(x.at, true) === sd;   // 米国株を同じ約定日に買って売った分は、翌営業日まで使えない
+      adj.push({ from: dt ? cashNextBiz(sd, 1) : sd, v: x.price * x.shares, lock: dt }); n++;
+    }
+  });
+  var days = CASH.days.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+  var keys = [today];
+  days.forEach(function (e) { if (e.d > today && keys.indexOf(e.d) < 0) keys.push(e.d); });
+  adj.forEach(function (a) { if (a.from > today && keys.indexOf(a.from) < 0) keys.push(a.from); });
+  keys.sort();
+  var rows = keys.slice(0, 5).map(function (k) {
+    var base = days[0];
+    days.forEach(function (e) { if (e.d <= k) base = e; });
+    var v = base.usable, moved = false, lockIn = 0;
+    adj.forEach(function (a) { if (a.from <= k) { v += a.v; moved = true; if (a.lock && a.from === k) lockIn += a.v; } });
+    var why = base.d === k ? (base.why || "") : "";
+    if (lockIn > 0) why = "米国株の売却代金（" + cashMan(lockIn) + "）が使えるようになる" + (why ? "。" + why : "");
+    return { k: k, v: Math.max(0, v), est: !!base.est || moved || base.d !== k, why: why };
+  });
+  return { rows: rows, n: n, today: today };
+}
+function renderCash() {
+  var box = $("cashBody"); if (!box) return;
+  box.textContent = "";
+  var r = cashRows();
+  if (!r) { box.appendChild(pfEl("section", "card cash", "まだ数字が入っていません。楽天証券の「買付可能額」の画面をClaudeに送ると、ここに出ます。")); return; }
+  var max = 1; r.rows.forEach(function (x) { if (x.v > max) max = x.v; });
+  var last = r.rows[r.rows.length - 1], c = pfEl("section", "card cash num"), ct = pfEl("div", "ct");
+  ct.appendChild(pfEl("b", "", "次の買いに使えるお金"));
+  ct.appendChild(pfEl("i", "", r.rows.length > 1 ? "全部戻ると " + cashMan(last.v) : ""));
+  c.appendChild(ct);
+  var wd = ["日", "月", "火", "水", "木", "金", "土"], t0 = cashKeyMs(r.today);
+  r.rows.forEach(function (x, i) {
+    var ms = cashKeyMs(x.k), q = jstParts(ms), diff = Math.round((ms - t0) / 86400000);
+    var row = pfEl("div", "crow"), d = pfEl("div", "d", i === 0 ? "いま" : diff === 1 ? "明日" : diff === 2 ? "あさって" : q.m + "/" + q.d);
+    d.appendChild(pfEl("small", "", q.m + "/" + q.d + "（" + wd[q.w] + "）" + (i === 0 ? "" : "朝")));
+    var right = pfEl("div", ""), v = pfEl("div", "v", x.est ? cashMan(x.v) : pyen(x.v));
+    if (x.est) v.appendChild(pfEl("small", "", "見込み"));
+    var tr = pfEl("div", "tr"), bar = pfEl("i", ""); bar.style.width = Math.max(1, Math.round(x.v / max * 100)) + "%"; tr.appendChild(bar);
+    right.appendChild(v); right.appendChild(tr);
+    row.appendChild(d); row.appendChild(right);
+    if (x.why) row.appendChild(pfEl("div", "w", x.why));
+    c.appendChild(row);
+  });
+  box.appendChild(c);
+  var at = new Date(CASH.at), q0 = jstParts(at.getTime());
+  var note = q0.m + "/" + q0.d + " " + Math.floor(q0.min / 60) + ":" + ("0" + (q0.min % 60)).slice(-2) + " の楽天証券の画面（買付可能額・預り金）をもとにしています。" +
+    (r.n ? "その後の売り買い " + r.n + "件は、計算で足し引きしています。" : "") +
+    "新しく買うと、その分だけ減ります。";
+  box.appendChild(pfEl("p", "cash-note", note));
+  var rule = pfEl("p", "cash-note");
+  rule.textContent = "決まり：日本株は、売ったお金を同じ日に別の銘柄の買いに使えます。米国株を円で同じ夜に買って売ると、その代金は翌営業日まで次の買いに使えません。引き出しは、どちらも売ってから2営業日後です。";
+  box.appendChild(rule);
 }
 function renderWatch() {
   var box = $("watchBody"); if (!box) return;
@@ -3678,6 +3770,9 @@ $("reload").addEventListener("click", refresh);
     byId("tabWatch").setAttribute("aria-pressed", t === "watch" ? "true" : "false");
     if (t === "watch") renderWatch();
     byId("pagePf").hidden = t !== "pf";
+    byId("pageCash").hidden = t !== "cash";
+    byId("tabCash").setAttribute("aria-pressed", t === "cash" ? "true" : "false");
+    if (t === "cash") renderCash();
     byId("tabPf").setAttribute("aria-pressed", t === "pf" ? "true" : "false");
     if (t === "pf") renderPf();
     byId("tabTodo").setAttribute("aria-pressed", t === "todo" ? "true" : "false");
@@ -3699,6 +3794,7 @@ $("reload").addEventListener("click", refresh);
     tabs.classList.add(TODO_STYLE === "tab" ? "four" : "three");
     byId("tabSold").hidden = false; byId("tabSold").addEventListener("click", function () { showTab("sold"); });
     byId("tabPf").hidden = false; byId("tabPf").addEventListener("click", function () { showTab("pf"); });
+    byId("tabCash").hidden = false; byId("tabCash").addEventListener("click", function () { showTab("cash"); });
     byId("tabWatch").hidden = false; byId("tabWatch").addEventListener("click", function () { showTab("watch"); });
     tabs.classList.remove("four"); tabs.classList.add("six");
     byId("tabDiary").hidden = false; byId("tabDiary").addEventListener("click", function () { showTab("diary"); });
@@ -3735,6 +3831,7 @@ $("reload").addEventListener("click", refresh);
     var PAGES = [
       { t: "pl",    id: "tabPl",    name: "損益",       g: "stock", desc: "いまの損益と株価",       ic: '<path d="M3 16l5-6 4 3 5-7"/><path d="M13.5 6H17v3.5"/>' },
       { t: "pf",    id: "tabPf",    name: "内訳",       g: "stock", desc: "日本株・外国株、業界の割合", ic: '<path d="M4 5.5h12M4 10h8M4 14.5h5"/>' },
+      { t: "cash",  id: "tabCash",  name: "使えるお金", g: "stock", desc: "次の買いに使えるお金と、戻る日", ic: '<rect x="3" y="5.5" width="14" height="10" rx="2"/><path d="M3 9h14M12.5 12.5h2"/>' },
       { t: "sold",  id: "tabSold",  name: "換金済",     g: "stock", desc: "売った株と確定した利益", ic: '<circle cx="10" cy="10" r="7"/><path d="M7 10.2l2 2 4-4.4"/>' },
       { t: "cal",   id: "tabCal",   name: "カレンダー", g: "plan",  desc: "取引日と休み、決算の日", ic: '<rect x="3" y="4.5" width="14" height="12.5" rx="2.5"/><path d="M3 8.5h14M7 3v3M13 3v3"/>' },
       { t: "todo",  id: "tabTodo",  name: "やること",   g: "plan",  desc: "やることリスト",         ic: '<path d="M4 6l1.5 1.5L8 5M4 11l1.5 1.5L8 10M4 16l1.5 1.5L8 15M11 6.5h6M11 11.5h6M11 16.5h6"/>' },
@@ -3818,7 +3915,7 @@ $("reload").addEventListener("click", refresh);
     var saved = "pl";
     try {
       var st = localStorage.getItem("kabuTab");
-      if (st === "cal" || (st === "log" && LOG_STYLE === "tab") || (st === "todo" && TODO_STYLE === "tab") || st === "sold" || st === "pf" || st === "watch" || st === "diary" || st === "memo") saved = st;
+      if (st === "cal" || (st === "log" && LOG_STYLE === "tab") || (st === "todo" && TODO_STYLE === "tab") || st === "sold" || st === "pf" || st === "cash" || st === "watch" || st === "diary" || st === "memo") saved = st;
     } catch (e) {}
     showTab(saved);
   } else if (LAYOUT === "stack") {
